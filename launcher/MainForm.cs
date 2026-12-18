@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -13,19 +14,39 @@ namespace USBWebServer
     internal sealed class MainForm : Form
     {
         private readonly LauncherConfig _config;
-        private readonly ServerProcess _apache;
-        private readonly ServerProcess _mysql;
+        private ServerProcess _apache;
+        private ServerProcess _mysql;
         private readonly Timer _statusTimer;
 
+        // Página Geral
+        private Label _geralStatus;
+        private Button _startAll;
+        private Button _stopAll;
+
+        // Páginas Apache / Mysql
         private Label _apacheStatus;
         private Label _mysqlStatus;
+        private Label _apachePortLabel;
+        private Label _mysqlPortLabel;
         private Button _apacheStart;
         private Button _apacheStop;
         private Button _mysqlStart;
         private Button _mysqlStop;
-        private Button _startAll;
-        private Button _stopAll;
+
+        // Barra lateral
+        private readonly List<Button> _menuButtons = new List<Button>();
+        private Label _menuApacheMark;
+        private Label _menuMysqlMark;
+
+        // Páginas e registro
+        private readonly List<Panel> _pages = new List<Panel>();
+        private Panel _logPanel;
         private TextBox _logBox;
+
+        // Página Configurações
+        private NumericUpDown _apachePortInput;
+        private NumericUpDown _mysqlPortInput;
+        private TextBox _rootDirInput;
 
         private NotifyIcon _trayIcon;
         private ContextMenuStrip _trayMenu;
@@ -39,7 +60,26 @@ namespace USBWebServer
         public MainForm()
         {
             _config = LauncherConfig.Load();
+            CreateServerProcesses();
 
+            BuildInterface();
+            BuildTrayIcon();
+            ShowPage(0);
+
+            _statusTimer = new Timer { Interval = 1000 };
+            _statusTimer.Tick += delegate { RefreshStatus(); };
+            _statusTimer.Start();
+            RefreshStatus();
+
+            Log("USBWebServer pronto. Pasta: " + _config.BaseDir);
+            Log("Portas lidas de settings\\usbwebserver.ini: Apache " +
+                _config.ApachePort + ", MySQL " + _config.MysqlPort + ".");
+        }
+
+        // Cria (ou recria, depois de salvar configurações) os objetos que
+        // controlam os processos, com as portas atuais do ini.
+        private void CreateServerProcesses()
+        {
             _apache = new ServerProcess(
                 "Apache",
                 _config.ApacheExe,
@@ -61,47 +101,45 @@ namespace USBWebServer
                 " --console",
                 Path.Combine(_config.BaseDir, "mysql", "bin"),
                 Log);
-
-            BuildInterface();
-            BuildTrayIcon();
-
-            _statusTimer = new Timer { Interval = 1000 };
-            _statusTimer.Tick += delegate { RefreshStatus(); };
-            _statusTimer.Start();
-            RefreshStatus();
-
-            Log("USBWebServer pronto. Pasta: " + _config.BaseDir);
-            Log("Portas lidas de settings\\usbwebserver.ini: Apache " +
-                _config.ApachePort + ", MySQL " + _config.MysqlPort + ".");
         }
 
-        // ---------------- Interface ----------------
+        // ---------------- Interface (estilo do USBWebserver original) ----------------
 
-        // Paleta do visual (v2)
-        private static readonly Color HeaderDark = Color.FromArgb(13, 42, 84);
-        private static readonly Color HeaderLight = Color.FromArgb(21, 101, 192);
-        private static readonly Color Accent = Color.FromArgb(21, 101, 192);
-        private static readonly Color Success = Color.FromArgb(46, 125, 50);
+        // Paleta inspirada na janela do USBWebserver original:
+        // moldura azul-marinho, área central branca, botões azul-marinho
+        // à esquerda e barra lateral azul à direita.
+        private static readonly Color NavyDark = Color.FromArgb(10, 38, 74);
+        private static readonly Color Navy = Color.FromArgb(13, 52, 96);
+        private static readonly Color NavyButton = Color.FromArgb(16, 58, 104);
+        private static readonly Color SidebarBlue = Color.FromArgb(31, 82, 128);
+        private static readonly Color SidebarSelected = Color.FromArgb(220, 232, 244);
+        private static readonly Color Success = Color.FromArgb(46, 160, 67);
         private static readonly Color Danger = Color.FromArgb(198, 40, 40);
-        private static readonly Color PageBack = Color.FromArgb(238, 242, 247);
-        private static readonly Color CardBorder = Color.FromArgb(205, 214, 226);
         private static readonly Color MutedText = Color.FromArgb(96, 110, 128);
+        private static readonly Color DarkText = Color.FromArgb(27, 45, 69);
 
         private void BuildInterface()
         {
             Text = "USBWebServer";
-            ClientSize = new Size(640, 560);
-            MinimumSize = new Size(656, 480);
+            ClientSize = new Size(720, 440);
+            MinimumSize = new Size(720, 460);
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 9.75f);
-            BackColor = PageBack;
+            BackColor = NavyDark;
             Icon = CreateAppIcon();
 
-            // ----- Cabeçalho -----
+            BuildHeader();
+            BuildSidebar();
+            BuildContent();
+            BuildFooter();
+        }
+
+        private void BuildHeader()
+        {
             Panel header = new Panel
             {
                 Location = new Point(0, 0),
-                Size = new Size(640, 96),
+                Size = new Size(720, 54),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
             header.Paint += delegate(object sender, PaintEventArgs e)
@@ -111,152 +149,707 @@ namespace USBWebServer
                 g.TextRenderingHint =
                     System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
                 using (LinearGradientBrush brush = new LinearGradientBrush(
-                    header.ClientRectangle, HeaderDark, HeaderLight, 0f))
+                    header.ClientRectangle, NavyDark, Navy, 0f))
                 {
                     g.FillRectangle(brush, header.ClientRectangle);
                 }
-                using (SolidBrush accent = new SolidBrush(Color.FromArgb(0, 191, 165)))
+
+                // Ícone pequeno ao lado do título, como no original.
+                try
                 {
-                    g.FillRectangle(accent, 0, header.Height - 4, header.Width, 4);
+                    using (Bitmap iconBitmap = Icon.ToBitmap())
+                    {
+                        g.DrawImage(iconBitmap, new Rectangle(14, 11, 32, 32));
+                    }
                 }
-                // Título e slogan desenhados direto no cabeçalho, para o
-                // degradê aparecer atrás do texto (rótulo transparente no
-                // WinForms mostraria um retângulo sólido).
-                using (Font titleFont = new Font("Segoe UI", 22f, FontStyle.Bold))
+                catch
+                {
+                    // Sem ícone desenhado, o título continua aparecendo.
+                }
+
+                using (Font titleFont = new Font("Segoe UI", 16f, FontStyle.Bold))
                 using (SolidBrush white = new SolidBrush(Color.White))
                 {
-                    g.DrawString("USBWebServer", titleFont, white, 24, 12);
+                    g.DrawString("USBWebserver", titleFont, white, 54, 10);
                 }
-                using (Font sloganFont = new Font("Segoe UI", 11f, FontStyle.Italic))
-                using (SolidBrush light = new SolidBrush(Color.FromArgb(187, 222, 251)))
-                {
-                    g.DrawString("Seu servidor web portátil, pronto em segundos",
-                        sloganFont, light, 27, 56);
-                }
+
                 using (Font compFont = new Font("Segoe UI", 9f))
-                using (SolidBrush comp = new SolidBrush(Color.FromArgb(144, 202, 249)))
+                using (SolidBrush light = new SolidBrush(Color.FromArgb(160, 195, 230)))
                 {
                     string text = "Apache  •  PHP  •  MySQL  •  phpMyAdmin";
                     SizeF size = g.MeasureString(text, compFont);
-                    g.DrawString(text, compFont, comp,
-                        header.Width - size.Width - 24, 62);
+                    g.DrawString(text, compFont, light,
+                        header.Width - size.Width - 16, 19);
                 }
             };
             header.Resize += delegate { header.Invalidate(); };
             Controls.Add(header);
+        }
 
-            // ----- Cartões dos servidores -----
-            _apacheStatus = AddServerRow("Apache", _config.ApachePort, 116,
-                out _apacheStart, out _apacheStop);
-            _apacheStart.Click += async delegate { await StartServerAsync(_apache, _config.ApachePort); };
-            _apacheStop.Click += async delegate { await StopServerAsync(_apache); };
-
-            _mysqlStatus = AddServerRow("MySQL", _config.MysqlPort, 196,
-                out _mysqlStart, out _mysqlStop);
-            _mysqlStart.Click += async delegate { await StartServerAsync(_mysql, _config.MysqlPort); };
-            _mysqlStop.Click += async delegate { await StopServerAsync(_mysql); };
-
-            // ----- Ações gerais -----
-            int y = 284;
-            _startAll = MakeButton("▶  Iniciar tudo", 16, y, 146, Success, Color.White);
-            _startAll.Click += async delegate { await StartAllAsync(); };
-            Controls.Add(_startAll);
-
-            _stopAll = MakeButton("■  Parar tudo", 170, y, 146, Color.White, Danger);
-            _stopAll.FlatAppearance.BorderColor = Danger;
-            _stopAll.Click += async delegate { await StopAllAsync(); };
-            Controls.Add(_stopAll);
-
-            Button openSite = MakeButton("Abrir localhost", 324, y, 146, Accent, Color.White);
-            openSite.Click += delegate { OpenBrowser(LocalUrl("/")); };
-            Controls.Add(openSite);
-
-            Button openPhpMyAdmin = MakeButton("Abrir phpMyAdmin", 478, y, 146, Accent, Color.White);
-            openPhpMyAdmin.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            openPhpMyAdmin.Click += delegate { OpenBrowser(LocalUrl("/phpmyadmin/")); };
-            Controls.Add(openPhpMyAdmin);
-
-            Label loginInfo = new Label
+        private void BuildSidebar()
+        {
+            Panel sidebar = new Panel
             {
-                Text = "Login do MySQL / phpMyAdmin:  usuário root  •  senha usbw",
-                AutoSize = true,
-                Location = new Point(16, 336),
-                ForeColor = MutedText
+                Location = new Point(520, 54),
+                Size = new Size(190, 352),
+                BackColor = SidebarBlue,
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right
             };
-            Controls.Add(loginInfo);
+            Controls.Add(sidebar);
 
+            string[] items = { "Geral", "Apache", "Mysql", "Configurações", "Sobre" };
+            for (int i = 0; i < items.Length; i++)
+            {
+                int pageIndex = i;
+                Button item = new Button
+                {
+                    Text = items[i],
+                    Location = new Point(0, i * 56),
+                    Size = new Size(190, 56),
+                    Font = new Font("Segoe UI", 11f),
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    Padding = new Padding(18, 0, 0, 0),
+                    FlatStyle = FlatStyle.Flat,
+                    UseVisualStyleBackColor = false,
+                    Cursor = Cursors.Hand,
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+                };
+                item.FlatAppearance.BorderSize = 0;
+                item.Click += delegate { ShowPage(pageIndex); };
+                sidebar.Controls.Add(item);
+                _menuButtons.Add(item);
+
+                // Selo de status (✓ verde / ● cinza) dos servidores.
+                if (i == 1 || i == 2)
+                {
+                    Label mark = new Label
+                    {
+                        Text = "●",
+                        Font = new Font("Segoe UI", 13f, FontStyle.Bold),
+                        TextAlign = ContentAlignment.MiddleCenter,
+                        Size = new Size(34, 56),
+                        Location = new Point(150, i * 56),
+                        BackColor = Color.Transparent,
+                        Anchor = AnchorStyles.Top | AnchorStyles.Right
+                    };
+                    sidebar.Controls.Add(mark);
+                    mark.BringToFront();
+                    // Clicar no selo também abre a página do servidor.
+                    mark.Click += delegate { ShowPage(pageIndex); };
+                    if (i == 1)
+                        _menuApacheMark = mark;
+                    else
+                        _menuMysqlMark = mark;
+                }
+            }
+        }
+
+        private void BuildContent()
+        {
+            Panel content = new Panel
+            {
+                Location = new Point(10, 54),
+                Size = new Size(500, 352),
+                BackColor = Color.White,
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom |
+                         AnchorStyles.Left | AnchorStyles.Right
+            };
+            Controls.Add(content);
+
+            Panel geral = BuildGeralPage();
+            Panel apache = BuildServerPage("Apache", true);
+            Panel mysql = BuildServerPage("Mysql", false);
+            Panel config = BuildConfigPage();
+            Panel about = BuildAboutPage();
+
+            Panel[] pages = { geral, apache, mysql, config, about };
+            foreach (Panel page in pages)
+            {
+                page.Dock = DockStyle.Fill;
+                page.BackColor = Color.White;
+                content.Controls.Add(page);
+                _pages.Add(page);
+            }
+
+            // Registro de mensagens recolhível, por cima da página atual.
+            _logPanel = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 150,
+                BackColor = Color.White,
+                Visible = false
+            };
             _logBox = new TextBox
             {
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
-                Location = new Point(16, 364),
-                Size = new Size(608, 180),
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom |
-                         AnchorStyles.Left | AnchorStyles.Right,
+                Dock = DockStyle.Fill,
                 Font = new Font("Consolas", 8.5f),
-                BackColor = Color.White,
+                BackColor = Color.FromArgb(248, 250, 252),
                 ForeColor = Color.FromArgb(38, 50, 66),
                 BorderStyle = BorderStyle.FixedSingle
             };
-            Controls.Add(_logBox);
+            _logPanel.Controls.Add(_logBox);
+            content.Controls.Add(_logPanel);
+            _logPanel.BringToFront();
         }
 
-        private Label AddServerRow(string name, int port, int y,
-            out Button startButton, out Button stopButton)
+        private void BuildFooter()
         {
-            Panel card = new Panel
+            Label site = new Label
             {
-                Location = new Point(16, y),
-                Size = new Size(608, 68),
-                BackColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+                Text = "www.UsbWebserver.net",
+                Font = new Font("Segoe UI", 9f),
+                ForeColor = Color.FromArgb(150, 175, 205),
+                AutoSize = true,
+                Location = new Point(180, 414),
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left
             };
-            Controls.Add(card);
+            Controls.Add(site);
 
-            Label nameLabel = new Label
+            Button logToggle = new Button
+            {
+                Text = "Registro de mensagens",
+                Location = new Point(520, 408),
+                Size = new Size(190, 26),
+                Font = new Font("Segoe UI", 9f),
+                BackColor = Navy,
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                UseVisualStyleBackColor = false,
+                Cursor = Cursors.Hand,
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Right
+            };
+            logToggle.FlatAppearance.BorderSize = 0;
+            logToggle.Click += delegate
+            {
+                _logPanel.Visible = !_logPanel.Visible;
+                if (_logPanel.Visible)
+                    _logPanel.BringToFront();
+            };
+            Controls.Add(logToggle);
+        }
+
+        private void ShowPage(int index)
+        {
+            for (int i = 0; i < _pages.Count; i++)
+                _pages[i].Visible = i == index;
+
+            for (int i = 0; i < _menuButtons.Count; i++)
+            {
+                bool selected = i == index;
+                _menuButtons[i].BackColor = selected ? SidebarSelected : SidebarBlue;
+                _menuButtons[i].ForeColor = selected ? DarkText : Color.White;
+                _menuButtons[i].FlatAppearance.MouseOverBackColor =
+                    selected ? SidebarSelected : Color.FromArgb(43, 99, 150);
+                _menuButtons[i].FlatAppearance.MouseDownBackColor =
+                    selected ? SidebarSelected : SidebarBlue;
+            }
+
+            // Ao abrir Configurações, mostra os valores atuais do ini.
+            if (index == 3 && _apachePortInput != null)
+            {
+                _apachePortInput.Value = _config.ApachePort;
+                _mysqlPortInput.Value = _config.MysqlPort;
+                _rootDirInput.Text = _config.RootDir;
+            }
+        }
+
+        // ---------------- Página Geral (estilo da captura) ----------------
+
+        private Panel BuildGeralPage()
+        {
+            Panel page = new Panel();
+
+            // Botões azul-marinho empilhados à esquerda, como no original.
+            Button rootDir = MakeNavyButton("Root dir", 24, 28);
+            rootDir.Click += delegate { OpenRootDir(); };
+            page.Controls.Add(rootDir);
+
+            Button localhost = MakeNavyButton("Localhost", 24, 76);
+            localhost.Click += delegate { OpenBrowser(LocalUrl("/")); };
+            page.Controls.Add(localhost);
+
+            Button phpMyAdmin = MakeNavyButton("PHPMyAdmin", 24, 124);
+            phpMyAdmin.Click += delegate { OpenBrowser(LocalUrl("/phpmyadmin/")); };
+            page.Controls.Add(phpMyAdmin);
+
+            // No original o quarto botão levava ao site do projeto; aqui
+            // ele leva ao repositório do Alan, que é o projeto dele.
+            Button github = MakeNavyButton("GitHub do projeto", 24, 172);
+            github.Click += delegate
+            {
+                OpenExternal("https://github.com/grimgravy/USBWebServer");
+            };
+            page.Controls.Add(github);
+
+            // Ilustração de servidor com globo, desenhada por código.
+            Panel illustration = new Panel
+            {
+                Location = new Point(238, 24),
+                Size = new Size(238, 196),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            illustration.Paint += delegate(object sender, PaintEventArgs e)
+            {
+                DrawServerIllustration(e.Graphics, illustration.ClientRectangle);
+            };
+            illustration.Resize += delegate { illustration.Invalidate(); };
+            page.Controls.Add(illustration);
+
+            _geralStatus = new Label
+            {
+                AutoSize = true,
+                Location = new Point(24, 232),
+                Font = new Font("Segoe UI", 10f),
+                ForeColor = DarkText
+            };
+            page.Controls.Add(_geralStatus);
+
+            _startAll = MakeButton("▶  Iniciar tudo", 24, 262, 150, Success, Color.White);
+            _startAll.Click += async delegate { await StartAllAsync(); };
+            page.Controls.Add(_startAll);
+
+            _stopAll = MakeButton("■  Parar tudo", 186, 262, 150, Color.White, Danger);
+            _stopAll.FlatAppearance.BorderColor = Danger;
+            _stopAll.Click += async delegate { await StopAllAsync(); };
+            page.Controls.Add(_stopAll);
+
+            Label loginInfo = new Label
+            {
+                Text = "Login do MySQL / phpMyAdmin:  usuário root  •  senha usbw",
+                AutoSize = true,
+                Location = new Point(24, 312),
+                ForeColor = MutedText,
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left
+            };
+            page.Controls.Add(loginInfo);
+
+            return page;
+        }
+
+        // Desenho vetorial simples: gabinete claro com ventoinha e um
+        // globo na frente, lembrando a ilustração do original.
+        private static void DrawServerIllustration(Graphics g, Rectangle area)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            int cx = area.Width / 2;
+            int top = 18;
+            int w = 118;
+            int h = 150;
+            int x = cx - w / 2 + 18;
+
+            // Sombra suave
+            using (SolidBrush shadow = new SolidBrush(Color.FromArgb(28, 13, 52, 96)))
+            {
+                g.FillEllipse(shadow, x - 34, top + h - 8, w + 76, 22);
+            }
+
+            // Lateral do gabinete (perspectiva simples)
+            Point[] side =
+            {
+                new Point(x + w, top + 14),
+                new Point(x + w + 26, top),
+                new Point(x + w + 26, top + h - 14),
+                new Point(x + w, top + h)
+            };
+            using (SolidBrush sideBrush = new SolidBrush(Color.FromArgb(203, 216, 232)))
+            {
+                g.FillPolygon(sideBrush, side);
+            }
+
+            // Frente do gabinete
+            Rectangle front = new Rectangle(x, top + 14, w, h - 14);
+            using (LinearGradientBrush frontBrush = new LinearGradientBrush(
+                front, Color.FromArgb(250, 252, 255), Color.FromArgb(219, 229, 242), 90f))
+            {
+                g.FillRectangle(frontBrush, front);
+            }
+            using (Pen border = new Pen(Color.FromArgb(168, 188, 212), 1.5f))
+            {
+                g.DrawRectangle(border, front);
+                g.DrawPolygon(border, side);
+            }
+
+            // Baias de drive
+            using (SolidBrush bay = new SolidBrush(Color.FromArgb(226, 235, 246)))
+            using (Pen bayBorder = new Pen(Color.FromArgb(178, 196, 218)))
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    Rectangle bayRect = new Rectangle(x + 14, top + 30 + i * 26, w - 28, 18);
+                    g.FillRectangle(bay, bayRect);
+                    g.DrawRectangle(bayBorder, bayRect);
+                }
+            }
+
+            // Ventoinha
+            Rectangle fan = new Rectangle(x + w - 52, top + 92, 38, 38);
+            using (SolidBrush fanBack = new SolidBrush(Color.FromArgb(226, 235, 246)))
+            {
+                g.FillEllipse(fanBack, fan);
+            }
+            using (Pen fanPen = new Pen(Color.FromArgb(120, 145, 175), 2f))
+            {
+                g.DrawEllipse(fanPen, fan);
+                int fx = fan.X + fan.Width / 2;
+                int fy = fan.Y + fan.Height / 2;
+                for (int i = 0; i < 6; i++)
+                {
+                    double angle = i * Math.PI / 3.0;
+                    g.DrawLine(fanPen, fx, fy,
+                        fx + (int)(Math.Cos(angle) * 15),
+                        fy + (int)(Math.Sin(angle) * 15));
+                }
+            }
+
+            // Botão de ligar verde
+            using (SolidBrush power = new SolidBrush(Success))
+            {
+                g.FillEllipse(power, x + 16, top + 104, 13, 13);
+            }
+
+            // Globo na frente, embaixo à esquerda
+            Rectangle globe = new Rectangle(x - 38, top + h - 74, 72, 72);
+            using (LinearGradientBrush globeBrush = new LinearGradientBrush(
+                globe, Color.FromArgb(214, 234, 252), Color.FromArgb(140, 185, 230), 45f))
+            {
+                g.FillEllipse(globeBrush, globe);
+            }
+            using (Pen globePen = new Pen(Color.FromArgb(90, 140, 195), 1.6f))
+            {
+                g.DrawEllipse(globePen, globe);
+                // Meridianos e paralelos
+                g.DrawEllipse(globePen,
+                    globe.X + globe.Width / 4, globe.Y,
+                    globe.Width / 2, globe.Height);
+                g.DrawLine(globePen, globe.X, globe.Y + globe.Height / 2,
+                    globe.X + globe.Width, globe.Y + globe.Height / 2);
+                g.DrawArc(globePen,
+                    globe.X + 6, globe.Y + globe.Height / 5,
+                    globe.Width - 12, globe.Height / 3, 15, 150);
+                g.DrawArc(globePen,
+                    globe.X + 6, globe.Y + globe.Height / 2,
+                    globe.Width - 12, globe.Height / 3, 15, 150);
+            }
+        }
+
+        // ---------------- Páginas Apache / Mysql ----------------
+
+        private Panel BuildServerPage(string name, bool isApache)
+        {
+            Panel page = new Panel();
+
+            Label title = new Label
             {
                 Text = name,
-                Font = new Font("Segoe UI", 13f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(27, 45, 69),
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold),
+                ForeColor = DarkText,
                 AutoSize = true,
-                Location = new Point(18, 10)
+                Location = new Point(24, 22)
             };
-            card.Controls.Add(nameLabel);
-
-            Label portLabel = new Label
-            {
-                Text = "porta " + port,
-                Font = new Font("Segoe UI", 9f),
-                ForeColor = MutedText,
-                AutoSize = true,
-                Location = new Point(19, 40)
-            };
-            card.Controls.Add(portLabel);
+            page.Controls.Add(title);
 
             Label status = new Label
             {
                 Text = "●  Parado",
-                Font = new Font("Segoe UI", 9.75f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleCenter,
-                Size = new Size(112, 28),
-                Location = new Point(150, 20),
+                Size = new Size(124, 30),
+                Location = new Point(24, 66),
                 BackColor = Color.FromArgb(255, 235, 238),
                 ForeColor = Danger
             };
-            card.Controls.Add(status);
+            page.Controls.Add(status);
 
-            startButton = MakeButton("▶  Iniciar", 356, 16, 112, Success, Color.White);
-            startButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            card.Controls.Add(startButton);
+            Label port = new Label
+            {
+                AutoSize = true,
+                Location = new Point(24, 110),
+                Font = new Font("Segoe UI", 11f),
+                ForeColor = DarkText
+            };
+            page.Controls.Add(port);
 
-            stopButton = MakeButton("■  Parar", 478, 16, 112, Color.White, Danger);
-            stopButton.FlatAppearance.BorderColor = Danger;
-            stopButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            card.Controls.Add(stopButton);
+            Button start = MakeButton("▶  Iniciar", 24, 148, 140, Success, Color.White);
+            page.Controls.Add(start);
 
-            return status;
+            Button stop = MakeButton("■  Parar", 176, 148, 140, Color.White, Danger);
+            stop.FlatAppearance.BorderColor = Danger;
+            page.Controls.Add(stop);
+
+            Label note = new Label
+            {
+                AutoSize = true,
+                Location = new Point(24, 204),
+                ForeColor = MutedText,
+                Text = isApache
+                    ? "Erros do Apache ficam em apache2\\logs\\error.log."
+                    : "Login: usuário root  •  senha usbw\n" +
+                      "Erros do MySQL ficam nos arquivos .err em mysql\\data."
+            };
+            page.Controls.Add(note);
+
+            if (isApache)
+            {
+                _apacheStatus = status;
+                _apachePortLabel = port;
+                _apacheStart = start;
+                _apacheStop = stop;
+                start.Click += async delegate
+                {
+                    await StartServerAsync(_apache, _config.ApachePort);
+                };
+                stop.Click += async delegate { await StopServerAsync(_apache); };
+            }
+            else
+            {
+                _mysqlStatus = status;
+                _mysqlPortLabel = port;
+                _mysqlStart = start;
+                _mysqlStop = stop;
+                start.Click += async delegate
+                {
+                    await StartServerAsync(_mysql, _config.MysqlPort);
+                };
+                stop.Click += async delegate { await StopServerAsync(_mysql); };
+            }
+
+            return page;
+        }
+
+        // ---------------- Página Configurações ----------------
+
+        private Panel BuildConfigPage()
+        {
+            Panel page = new Panel();
+
+            Label title = new Label
+            {
+                Text = "Configurações",
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold),
+                ForeColor = DarkText,
+                AutoSize = true,
+                Location = new Point(24, 22)
+            };
+            page.Controls.Add(title);
+
+            page.Controls.Add(MakeFieldLabel("Porta do Apache", 72));
+            _apachePortInput = MakePortInput(72);
+            page.Controls.Add(_apachePortInput);
+
+            page.Controls.Add(MakeFieldLabel("Porta do MySQL", 116));
+            _mysqlPortInput = MakePortInput(116);
+            page.Controls.Add(_mysqlPortInput);
+
+            page.Controls.Add(MakeFieldLabel("Pasta raiz (root)", 160));
+            _rootDirInput = new TextBox
+            {
+                Location = new Point(190, 160),
+                Size = new Size(196, 26),
+                Font = new Font("Segoe UI", 10f),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+            };
+            page.Controls.Add(_rootDirInput);
+
+            Button browse = MakeButton("Procurar...", 394, 158, 86, NavyButton, Color.White);
+            browse.Height = 30;
+            browse.Font = new Font("Segoe UI", 9.5f);
+            browse.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            browse.Click += delegate
+            {
+                using (FolderBrowserDialog dialog = new FolderBrowserDialog())
+                {
+                    dialog.Description = "Escolha a pasta raiz do site (root)";
+                    if (Directory.Exists(_rootDirInput.Text))
+                        dialog.SelectedPath = _rootDirInput.Text;
+                    if (dialog.ShowDialog(this) == DialogResult.OK)
+                        _rootDirInput.Text = dialog.SelectedPath;
+                }
+            };
+            page.Controls.Add(browse);
+
+            Button save = MakeButton("Salvar", 190, 204, 140, Success, Color.White);
+            save.Click += delegate { SaveSettings(); };
+            page.Controls.Add(save);
+
+            Label note = new Label
+            {
+                Text = "As mudanças são gravadas em settings\\usbwebserver.ini e\n" +
+                       "valem na próxima inicialização dos servidores.",
+                AutoSize = true,
+                Location = new Point(24, 256),
+                ForeColor = MutedText
+            };
+            page.Controls.Add(note);
+
+            return page;
+        }
+
+        private static Label MakeFieldLabel(string text, int y)
+        {
+            return new Label
+            {
+                Text = text,
+                AutoSize = true,
+                Location = new Point(24, y + 3),
+                Font = new Font("Segoe UI", 10.5f),
+                ForeColor = DarkText
+            };
+        }
+
+        private static NumericUpDown MakePortInput(int y)
+        {
+            return new NumericUpDown
+            {
+                Location = new Point(190, y),
+                Size = new Size(110, 26),
+                Font = new Font("Segoe UI", 10.5f),
+                Minimum = 1,
+                Maximum = 65535,
+                ThousandsSeparator = false
+            };
+        }
+
+        private void SaveSettings()
+        {
+            int apachePort = (int)_apachePortInput.Value;
+            int mysqlPort = (int)_mysqlPortInput.Value;
+            string rootDir = _rootDirInput.Text.Trim();
+
+            if (rootDir.Length == 0)
+            {
+                ShowError("Informe a pasta raiz (root).");
+                return;
+            }
+            if (!Directory.Exists(rootDir))
+            {
+                DialogResult answer = MessageBox.Show(
+                    "A pasta raiz informada não existe:\n" + rootDir +
+                    "\n\nSalvar mesmo assim?",
+                    "USBWebServer", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (answer != DialogResult.Yes)
+                    return;
+            }
+            if (apachePort == mysqlPort)
+            {
+                ShowError("A porta do Apache e a do MySQL não podem ser iguais.");
+                return;
+            }
+
+            bool anyRunning = _apache.IsRunning || _mysql.IsRunning;
+            try
+            {
+                // Com servidor rodando, grava só no ini: os valores novos
+                // passam a valer quando o lançador for aberto de novo.
+                // Com tudo parado, aplica já e recria os processos.
+                _config.SaveSettings(apachePort, mysqlPort, rootDir, !anyRunning);
+                if (!anyRunning)
+                    CreateServerProcesses();
+            }
+            catch (Exception ex)
+            {
+                ShowError("Não consegui salvar as configurações.\n" + ex.Message);
+                return;
+            }
+
+            Log("Configurações salvas: Apache porta " + apachePort +
+                ", MySQL porta " + mysqlPort + ", raiz " + rootDir + ".");
+            RefreshStatus();
+            MessageBox.Show(
+                anyRunning
+                    ? "Configurações salvas no ini. Como há servidor rodando, " +
+                      "feche e abra o lançador de novo para os valores novos valerem."
+                    : "Configurações salvas. Elas valem na próxima " +
+                      "inicialização dos servidores.",
+                "USBWebServer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        // ---------------- Página Sobre ----------------
+
+        private Panel BuildAboutPage()
+        {
+            Panel page = new Panel();
+
+            Label title = new Label
+            {
+                Text = "USBWebServer",
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold),
+                ForeColor = DarkText,
+                AutoSize = true,
+                Location = new Point(24, 22)
+            };
+            page.Controls.Add(title);
+
+            Label slogan = new Label
+            {
+                Text = "Seu servidor web portátil, pronto em segundos",
+                Font = new Font("Segoe UI", 11f, FontStyle.Italic),
+                ForeColor = SidebarBlue,
+                AutoSize = true,
+                Location = new Point(24, 58)
+            };
+            page.Controls.Add(slogan);
+
+            Label info = new Label
+            {
+                AutoSize = true,
+                Location = new Point(24, 96),
+                Font = new Font("Segoe UI", 10.5f),
+                ForeColor = DarkText,
+                Text =
+                    "Servidor web portátil para Windows, com Apache, PHP,\n" +
+                    "MySQL e phpMyAdmin. É só descompactar em qualquer\n" +
+                    "pasta (ou pendrive), abrir e usar.\n\n" +
+                    "Componentes: Apache 2.4.65  •  PHP 8.4.12\n" +
+                    "MySQL 8.0.41  •  phpMyAdmin 5.2.3\n\n" +
+                    "Login do MySQL / phpMyAdmin: usuário root, senha usbw.\n\n" +
+                    "Baseado no projeto original USBWebserver\n" +
+                    "(www.UsbWebserver.net), com componentes atualizados\n" +
+                    "e este lançador novo, de código aberto."
+            };
+            page.Controls.Add(info);
+
+            LinkLabel github = new LinkLabel
+            {
+                Text = "github.com/grimgravy/USBWebServer",
+                AutoSize = true,
+                Location = new Point(24, 304),
+                Font = new Font("Segoe UI", 10.5f),
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left
+            };
+            github.LinkClicked += delegate
+            {
+                OpenExternal("https://github.com/grimgravy/USBWebServer");
+            };
+            page.Controls.Add(github);
+
+            return page;
+        }
+
+        // ---------------- Botões e ícone ----------------
+
+        private static Button MakeNavyButton(string text, int x, int y)
+        {
+            Button button = new Button
+            {
+                Text = text,
+                Location = new Point(x, y),
+                Size = new Size(190, 36),
+                Font = new Font("Segoe UI", 11f),
+                BackColor = NavyButton,
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                UseVisualStyleBackColor = false,
+                Cursor = Cursors.Hand
+            };
+            button.FlatAppearance.BorderSize = 0;
+            button.FlatAppearance.MouseOverBackColor =
+                Color.FromArgb(28, 84, 142);
+            button.FlatAppearance.MouseDownBackColor = NavyDark;
+            return button;
         }
 
         private static Button MakeButton(string text, int x, int y, int width,
@@ -275,7 +868,7 @@ namespace USBWebServer
                 Cursor = Cursors.Hand
             };
             button.FlatAppearance.BorderSize = backColor == Color.White ? 1 : 0;
-            button.FlatAppearance.BorderColor = CardBorder;
+            button.FlatAppearance.BorderColor = Color.FromArgb(205, 214, 226);
             button.FlatAppearance.MouseOverBackColor =
                 ControlPaint.Light(backColor, 0.15f);
             button.FlatAppearance.MouseDownBackColor =
@@ -300,7 +893,6 @@ namespace USBWebServer
             }
             return SystemIcons.Application;
         }
-
         // ---------------- Bandeja do sistema ----------------
 
         // Ícone perto do relógio. Minimizar manda a janela para cá
@@ -424,6 +1016,32 @@ namespace USBWebServer
             }
         }
 
+        private void OpenExternal(string url)
+        {
+            try
+            {
+                Process.Start(url);
+            }
+            catch (Exception ex)
+            {
+                ShowError("Não consegui abrir o navegador.\n" + ex.Message);
+            }
+        }
+
+        private void OpenRootDir()
+        {
+            try
+            {
+                if (!Directory.Exists(_config.RootDir))
+                    Directory.CreateDirectory(_config.RootDir);
+                Process.Start("explorer.exe", "\"" + _config.RootDir + "\"");
+            }
+            catch (Exception ex)
+            {
+                ShowError("Não consegui abrir a pasta raiz.\n" + ex.Message);
+            }
+        }
+
         // ---------------- Iniciar / parar ----------------
 
         private async Task StartServerAsync(ServerProcess server, int port)
@@ -454,7 +1072,7 @@ namespace USBWebServer
                 {
                     ShowError(
                         "O servidor parou logo depois de iniciar.\n\n" +
-                        "Veja as mensagens no registro abaixo. " +
+                        "Veja as mensagens no registro (botão \"Registro de mensagens\"). " +
                         "Erros do Apache também ficam em apache2\\logs\\error.log " +
                         "e os do MySQL nos arquivos .err dentro de mysql\\data.");
                 }
@@ -600,6 +1218,17 @@ namespace USBWebServer
         {
             UpdateStatusLabel(_apacheStatus, _apache.IsRunning);
             UpdateStatusLabel(_mysqlStatus, _mysql.IsRunning);
+            _apachePortLabel.Text = "Porta " + _config.ApachePort;
+            _mysqlPortLabel.Text = "Porta " + _config.MysqlPort;
+
+            _geralStatus.Text =
+                "Apache (porta " + _config.ApachePort + "): " +
+                (_apache.IsRunning ? "rodando" : "parado") +
+                "    •    MySQL (porta " + _config.MysqlPort + "): " +
+                (_mysql.IsRunning ? "rodando" : "parado");
+
+            UpdateMenuMark(_menuApacheMark, _apache.IsRunning);
+            UpdateMenuMark(_menuMysqlMark, _mysql.IsRunning);
 
             _apacheStart.Enabled = !_busy && !_apache.IsRunning;
             _apacheStop.Enabled = !_busy && _apache.IsRunning;
@@ -620,6 +1249,16 @@ namespace USBWebServer
             }
         }
 
+        private static void UpdateMenuMark(Label mark, bool running)
+        {
+            if (mark == null)
+                return;
+            mark.Text = running ? "✓" : "●";
+            mark.ForeColor = running
+                ? Color.FromArgb(120, 230, 140)
+                : Color.FromArgb(150, 170, 195);
+        }
+
         private static void UpdateStatusLabel(Label label, bool running)
         {
             label.Text = running ? "●  Rodando" : "●  Parado";
@@ -631,6 +1270,8 @@ namespace USBWebServer
 
         private void Log(string message)
         {
+            if (_logBox == null)
+                return;
             if (InvokeRequired)
             {
                 BeginInvoke(new Action<string>(Log), message);
@@ -648,6 +1289,12 @@ namespace USBWebServer
         private void ShowError(string message)
         {
             Log("Erro: " + message.Replace("\n", " "));
+            // Mostra o registro para o erro ficar visível.
+            if (_logPanel != null)
+            {
+                _logPanel.Visible = true;
+                _logPanel.BringToFront();
+            }
             // Se estava minimizado na bandeja (ex.: iniciar pelo menu
             // do ícone), reabre a janela para mostrar o erro e o registro.
             if (!Visible)

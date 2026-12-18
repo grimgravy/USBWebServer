@@ -15,9 +15,11 @@ PHP, MySQL e phpMyAdmin) eram atualizados aqui. Agora o projeto tem um
 Framework 4.8, sem dependências externas), com o código-fonte aberto
 na pasta [`launcher/`](launcher/):
 
-- Janela em português com status do Apache e do MySQL, botões para
-  iniciar/parar cada um (ou os dois juntos) e atalhos para abrir o
-  `localhost` e o phpMyAdmin no navegador.
+- Janela em português no estilo do USBWebserver original (moldura
+  azul-marinho, botões Root dir/Localhost/PHPMyAdmin à esquerda e barra
+  lateral Geral/Apache/Mysql/Configurações/Sobre), com status dos
+  servidores, iniciar/parar cada um (ou os dois juntos) e tela de
+  configurações para portas e pasta raiz.
 - Lê as portas de `settings/usbwebserver.ini` e gera as configurações
   a partir dos modelos da pasta `settings/`, então continua portátil:
   funciona de qualquer pasta ou pendrive.

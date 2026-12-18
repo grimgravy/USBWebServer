@@ -21,17 +21,34 @@ Ele faz o mesmo papel do original:
 
 Login do MySQL / phpMyAdmin: usuário **root**, senha **usbw**.
 
-## Visual (v2)
+## Visual no estilo do original
 
-A janela ganhou um visual mais caprichado, sem mudar nada do funcionamento:
+A janela foi redesenhada para ficar parecida com a do USBWebserver
+original, sem mudar o funcionamento:
 
-- Cabeçalho azul em degradê com o nome **USBWebServer** em destaque e o
-  slogan *"Seu servidor web portátil, pronto em segundos"*.
-- Apache e MySQL em cartões brancos, com selo de status colorido:
-  verde **Rodando**, vermelho **Parado**.
-- Botões uniformes: verde para iniciar, azul para abrir no navegador e
-  contorno vermelho para parar.
-- Ícone novo de gabinete de computador (torre de PC azul com botão de
+- Moldura e cabeçalho azul-marinho, com o nome **USBWebserver** em
+  branco no topo e o ícone de gabinete ao lado.
+- Área central branca. Na página **Geral**, botões azul-marinho
+  empilhados à esquerda — **Root dir** (abre a pasta `root` no
+  Explorer), **Localhost**, **PHPMyAdmin** e **GitHub do projeto**
+  (no original o quarto botão levava ao site; aqui leva ao
+  repositório) —, ilustração de servidor com globo no centro,
+  status/portas dos servidores e botões **Iniciar tudo** /
+  **Parar tudo** embaixo.
+- Barra lateral azul à direita, como no original: **Geral**,
+  **Apache** e **Mysql** (com selo **✓** verde quando rodando),
+  **Configurações** e **Sobre**. Clicar troca a página central:
+  - **Apache** / **Mysql**: status, porta e Iniciar/Parar de cada um.
+  - **Configurações**: troca a porta do Apache, a porta do MySQL e a
+    pasta raiz, gravando em `settings/usbwebserver.ini`. Vale na
+    próxima inicialização dos servidores (com servidor rodando, feche
+    e abra o lançador de novo).
+  - **Sobre**: slogan *"Seu servidor web portátil, pronto em
+    segundos"*, versões dos componentes, login e crédito ao projeto
+    original.
+- Rodapé com `www.UsbWebserver.net` e botão **Registro de mensagens**,
+  que abre/fecha o registro (ele também abre sozinho quando dá erro).
+- Ícone de gabinete de computador (torre de PC azul com botão de
   ligar verde aceso) — ele vira o ícone do executável e da janela.
   Os arquivos binários do ícone (`usbwebserver.ico` e a prévia
   `usbwebserver-icon.png`) não ficam no repositório: eles são gerados
@@ -113,12 +130,16 @@ exemplo `usbwebserver-original.exe`. Assim, se algo der errado, é só voltar.
 ## Como testar
 
 1. Copie o novo `USBWebServer.exe` para a raiz, como explicado acima.
-2. Abra ele. A janela mostra as portas lidas do ini e os dois servidores
-   como "Parado".
+2. Abra ele. A janela abre na página **Geral**, no estilo do original,
+   mostrando as portas lidas do ini e os dois servidores como parados
+   (na barra lateral, Apache e Mysql ganham o selo ✓ verde ao rodar).
 3. Clique em **Iniciar tudo**. Apache e MySQL devem ficar "Rodando" em
    poucos segundos. As mensagens deles aparecem no registro da janela.
 4. Clique em **Abrir localhost**: deve abrir a página da pasta `root`.
-5. Clique em **Abrir phpMyAdmin** e entre com `root` / `usbw`.
+5. Clique em **PHPMyAdmin** e entre com `root` / `usbw`. Teste também
+   **Root dir** (abre a pasta `root`), as páginas **Apache**/**Mysql**
+   da barra lateral e a página **Configurações** (trocar uma porta,
+   salvar e conferir o `settings/usbwebserver.ini`).
 6. Minimize a janela: ela deve sumir para a bandeja do sistema (perto
    do relógio) e o site continuar respondendo. Clique duas vezes no
    ícone da bandeja para reabrir.
@@ -143,5 +164,4 @@ guarda uma cópia do arquivo anterior com `.bak` no nome (por exemplo
 ## O que ficou para uma próxima versão
 
 - Idiomas usando os arquivos `lang/*.ini` (hoje a interface é só em pt-BR).
-- Tela de configurações para trocar portas e pasta raiz sem editar o ini.
 - Iniciar automaticamente ao abrir (opções `slocal`/`hide`/`local` do ini).

@@ -18,7 +18,6 @@ namespace USBWebServer
         public int ApachePort { get; private set; }
         public int MysqlPort { get; private set; }
         public string RootDir { get; private set; }
-
         public string ApacheExe
         {
             get { return Path.Combine(BaseDir, "apache2", "bin", "httpd_usbwv8.exe"); }
@@ -83,6 +82,116 @@ namespace USBWebServer
             }
 
             return config;
+        }
+
+        /// <summary>
+        /// Grava porta do Apache, porta do MySQL e pasta raiz em
+        /// settings/usbwebserver.ini, preservando as demais linhas e
+        /// seções do arquivo. Se applyToMemory for true, os valores
+        /// novos também passam a valer neste lançador já aberto.
+        /// </summary>
+        public void SaveSettings(int apachePort, int mysqlPort, string rootDir,
+            bool applyToMemory)
+        {
+            string settingsDir = Path.Combine(BaseDir, "settings");
+            Directory.CreateDirectory(settingsDir);
+            string iniPath = Path.Combine(settingsDir, "usbwebserver.ini");
+
+            string rootValue = ToIniRootValue(rootDir);
+
+            List<string> lines = new List<string>();
+            if (File.Exists(iniPath))
+                lines.AddRange(File.ReadAllLines(iniPath));
+
+            SetIniValue(lines, "apache", "port",
+                apachePort.ToString(CultureInfo.InvariantCulture));
+            SetIniValue(lines, "mysql", "port",
+                mysqlPort.ToString(CultureInfo.InvariantCulture));
+            SetIniValue(lines, "algemeen", "root", rootValue);
+
+            File.WriteAllLines(iniPath, lines.ToArray(), new UTF8Encoding(false));
+
+            if (applyToMemory)
+            {
+                ApachePort = apachePort;
+                MysqlPort = mysqlPort;
+                string root = rootDir.Trim().Replace("{path}", BaseDir);
+                if (!Path.IsPathRooted(root))
+                    root = Path.Combine(BaseDir, root);
+                RootDir = Path.GetFullPath(root);
+            }
+        }
+
+        // Pasta raiz dentro da pasta do USBWebServer é gravada com
+        // {path}, para o pacote continuar portátil.
+        private string ToIniRootValue(string rootDir)
+        {
+            string root = rootDir.Trim().Replace("{path}", BaseDir);
+            if (!Path.IsPathRooted(root))
+                root = Path.Combine(BaseDir, root);
+            root = Path.GetFullPath(root);
+
+            string baseWithSeparator = BaseDir.TrimEnd(
+                Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) +
+                Path.DirectorySeparatorChar;
+            if (root.StartsWith(baseWithSeparator, StringComparison.OrdinalIgnoreCase))
+            {
+                string relative = root.Substring(baseWithSeparator.Length);
+                return "{path}/" + ToForwardSlashes(relative);
+            }
+            return ToForwardSlashes(root);
+        }
+
+        // Troca o valor de uma chave na seção indicada, mantendo o
+        // resto do arquivo. Cria a seção/chave se ainda não existir.
+        private static void SetIniValue(List<string> lines, string section,
+            string key, string value)
+        {
+            string currentSection = null;
+            int sectionLine = -1;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.StartsWith("[") && line.EndsWith("]"))
+                {
+                    currentSection = line.Substring(1, line.Length - 2).Trim();
+                    if (string.Equals(currentSection, section,
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        sectionLine = i;
+                    }
+                    continue;
+                }
+
+                if (!string.Equals(currentSection, section,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                int equals = line.IndexOf('=');
+                if (equals <= 0)
+                    continue;
+                string existingKey = line.Substring(0, equals).Trim();
+                if (string.Equals(existingKey, key, StringComparison.OrdinalIgnoreCase))
+                {
+                    lines[i] = key + "=" + value;
+                    return;
+                }
+            }
+
+            if (sectionLine >= 0)
+            {
+                // Seção existe, mas a chave não: insere logo depois dela.
+                lines.Insert(sectionLine + 1, key + "=" + value);
+            }
+            else
+            {
+                if (lines.Count > 0 && lines[lines.Count - 1].Trim().Length > 0)
+                    lines.Add("");
+                lines.Add("[" + section + "]");
+                lines.Add(key + "=" + value);
+            }
         }
 
         /// <summary>
