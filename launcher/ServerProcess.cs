@@ -30,6 +30,11 @@ namespace USBWebServer
             _log = log;
         }
 
+        public string Name
+        {
+            get { return _displayName; }
+        }
+
         public bool IsRunning
         {
             get

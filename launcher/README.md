@@ -64,9 +64,15 @@ original, sem mudar o funcionamento:
   Na primeira vez aparece um balãozinho avisando disso.
 - Para reabrir, **clique duas vezes** no ícone da bandeja, ou clique
   com o botão direito e escolha **Abrir**.
-- No menu do botão direito também dá para **Iniciar tudo** e
-  **Parar tudo** sem abrir a janela. Passando o mouse sobre o ícone,
-  ele mostra se o Apache e o MySQL estão rodando ou parados.
+- No menu do botão direito também dá para **Iniciar tudo**, **Parar
+  tudo** e **Reiniciar tudo** sem abrir a janela, além dos submenus
+  **Apache** e **MySQL**, cada um com **Iniciar**, **Parar** e
+  **Reiniciar** só daquele servidor. Reiniciar para o servidor
+  (aguardando a parada completa) e sobe de novo; se ele já estiver
+  parado, o Reiniciar simplesmente inicia. As páginas **Apache** e
+  **Mysql** da janela também ganharam botão **Reiniciar**. Passando o
+  mouse sobre o ícone, ele mostra se o Apache e o MySQL estão rodando
+  ou parados.
 - Atenção à diferença: **minimizar** só esconde a janela na bandeja.
   Já o botão **X** (ou **Sair** no menu da bandeja) **encerra o
   programa de verdade**, parando os dois servidores antes de sair,

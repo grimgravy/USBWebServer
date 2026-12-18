@@ -30,8 +30,10 @@ namespace USBWebServer
         private Label _mysqlPortLabel;
         private Button _apacheStart;
         private Button _apacheStop;
+        private Button _apacheRestart;
         private Button _mysqlStart;
         private Button _mysqlStop;
+        private Button _mysqlRestart;
 
         // Barra lateral
         private readonly List<Button> _menuButtons = new List<Button>();
@@ -52,6 +54,13 @@ namespace USBWebServer
         private ContextMenuStrip _trayMenu;
         private ToolStripMenuItem _trayStartAll;
         private ToolStripMenuItem _trayStopAll;
+        private ToolStripMenuItem _trayRestartAll;
+        private ToolStripMenuItem _trayApacheStart;
+        private ToolStripMenuItem _trayApacheStop;
+        private ToolStripMenuItem _trayApacheRestart;
+        private ToolStripMenuItem _trayMysqlStart;
+        private ToolStripMenuItem _trayMysqlStop;
+        private ToolStripMenuItem _trayMysqlRestart;
 
         private bool _busy;
         private bool _closeAfterStop;
@@ -580,6 +589,10 @@ namespace USBWebServer
             stop.FlatAppearance.BorderColor = Danger;
             page.Controls.Add(stop);
 
+            Button restart = MakeButton("↻  Reiniciar", 328, 148, 140,
+                NavyButton, Color.White);
+            page.Controls.Add(restart);
+
             Label note = new Label
             {
                 AutoSize = true,
@@ -598,11 +611,16 @@ namespace USBWebServer
                 _apachePortLabel = port;
                 _apacheStart = start;
                 _apacheStop = stop;
+                _apacheRestart = restart;
                 start.Click += async delegate
                 {
                     await StartServerAsync(_apache, _config.ApachePort);
                 };
                 stop.Click += async delegate { await StopServerAsync(_apache); };
+                restart.Click += async delegate
+                {
+                    await RestartServerAsync(_apache, _config.ApachePort);
+                };
             }
             else
             {
@@ -610,11 +628,16 @@ namespace USBWebServer
                 _mysqlPortLabel = port;
                 _mysqlStart = start;
                 _mysqlStop = stop;
+                _mysqlRestart = restart;
                 start.Click += async delegate
                 {
                     await StartServerAsync(_mysql, _config.MysqlPort);
                 };
                 stop.Click += async delegate { await StopServerAsync(_mysql); };
+                restart.Click += async delegate
+                {
+                    await RestartServerAsync(_mysql, _config.MysqlPort);
+                };
             }
 
             return page;
@@ -915,6 +938,56 @@ namespace USBWebServer
             _trayStopAll.Click += async delegate { await StopAllAsync(); };
             _trayMenu.Items.Add(_trayStopAll);
 
+            _trayRestartAll = new ToolStripMenuItem("Reiniciar tudo");
+            _trayRestartAll.Click += async delegate { await RestartAllAsync(); };
+            _trayMenu.Items.Add(_trayRestartAll);
+
+            _trayMenu.Items.Add(new ToolStripSeparator());
+
+            // Submenus por servidor: iniciar, parar e reiniciar cada um
+            // sem precisar abrir a janela.
+            ToolStripMenuItem apacheMenu = new ToolStripMenuItem("Apache");
+            _trayApacheStart = new ToolStripMenuItem("Iniciar");
+            _trayApacheStart.Click += async delegate
+            {
+                await StartServerAsync(_apache, _config.ApachePort);
+            };
+            _trayApacheStop = new ToolStripMenuItem("Parar");
+            _trayApacheStop.Click += async delegate
+            {
+                await StopServerAsync(_apache);
+            };
+            _trayApacheRestart = new ToolStripMenuItem("Reiniciar");
+            _trayApacheRestart.Click += async delegate
+            {
+                await RestartServerAsync(_apache, _config.ApachePort);
+            };
+            apacheMenu.DropDownItems.Add(_trayApacheStart);
+            apacheMenu.DropDownItems.Add(_trayApacheStop);
+            apacheMenu.DropDownItems.Add(_trayApacheRestart);
+            _trayMenu.Items.Add(apacheMenu);
+
+            ToolStripMenuItem mysqlMenu = new ToolStripMenuItem("MySQL");
+            _trayMysqlStart = new ToolStripMenuItem("Iniciar");
+            _trayMysqlStart.Click += async delegate
+            {
+                await StartServerAsync(_mysql, _config.MysqlPort);
+            };
+            _trayMysqlStop = new ToolStripMenuItem("Parar");
+            _trayMysqlStop.Click += async delegate
+            {
+                await StopServerAsync(_mysql);
+            };
+            _trayMysqlRestart = new ToolStripMenuItem("Reiniciar");
+            _trayMysqlRestart.Click += async delegate
+            {
+                await RestartServerAsync(_mysql, _config.MysqlPort);
+            };
+            mysqlMenu.DropDownItems.Add(_trayMysqlStart);
+            mysqlMenu.DropDownItems.Add(_trayMysqlStop);
+            mysqlMenu.DropDownItems.Add(_trayMysqlRestart);
+            _trayMenu.Items.Add(mysqlMenu);
+
             _trayMenu.Items.Add(new ToolStripSeparator());
 
             ToolStripMenuItem exitItem = new ToolStripMenuItem("Sair");
@@ -1049,6 +1122,26 @@ namespace USBWebServer
             if (_busy || server.IsRunning)
                 return;
 
+            _busy = true;
+            RefreshStatus();
+            try
+            {
+                await StartOneAsync(server, port);
+            }
+            finally
+            {
+                _busy = false;
+                RefreshStatus();
+            }
+        }
+
+        // Inicia um servidor já com _busy ligado por quem chamou
+        // (iniciar, iniciar tudo ou reiniciar).
+        private async Task StartOneAsync(ServerProcess server, int port)
+        {
+            if (server.IsRunning)
+                return;
+
             if (IsPortInUse(port))
             {
                 ShowError(
@@ -1058,8 +1151,6 @@ namespace USBWebServer
                 return;
             }
 
-            _busy = true;
-            RefreshStatus();
             try
             {
                 _config.GenerateConfigFiles();
@@ -1081,11 +1172,6 @@ namespace USBWebServer
             {
                 ShowError(ex.Message);
             }
-            finally
-            {
-                _busy = false;
-                RefreshStatus();
-            }
         }
 
         private async Task StopServerAsync(ServerProcess server)
@@ -1098,6 +1184,30 @@ namespace USBWebServer
             try
             {
                 await Task.Run(delegate { StopOne(server); });
+            }
+            finally
+            {
+                _busy = false;
+                RefreshStatus();
+            }
+        }
+
+        // Reiniciar: para (aguardando a parada completa) e sobe de novo.
+        // Se já estiver parado, simplesmente inicia. Erros passam pelo
+        // ShowError, que reabre a janela se ela estiver na bandeja.
+        private async Task RestartServerAsync(ServerProcess server, int port)
+        {
+            if (_busy)
+                return;
+
+            _busy = true;
+            RefreshStatus();
+            try
+            {
+                Log("Reiniciando " + server.Name + "...");
+                if (server.IsRunning)
+                    await Task.Run(delegate { StopOne(server); });
+                await StartOneAsync(server, port);
             }
             finally
             {
@@ -1126,6 +1236,33 @@ namespace USBWebServer
                     StopOne(_apache);
                     StopOne(_mysql);
                 });
+            }
+            finally
+            {
+                _busy = false;
+                RefreshStatus();
+            }
+        }
+
+        // Reinicia os dois: para Apache e MySQL, aguarda, e sobe de novo
+        // (MySQL primeiro, como no Iniciar tudo).
+        private async Task RestartAllAsync()
+        {
+            if (_busy)
+                return;
+
+            _busy = true;
+            RefreshStatus();
+            try
+            {
+                Log("Reiniciando Apache e MySQL...");
+                await Task.Run(delegate
+                {
+                    StopOne(_apache);
+                    StopOne(_mysql);
+                });
+                await StartOneAsync(_mysql, _config.MysqlPort);
+                await StartOneAsync(_apache, _config.ApachePort);
             }
             finally
             {
@@ -1232,8 +1369,10 @@ namespace USBWebServer
 
             _apacheStart.Enabled = !_busy && !_apache.IsRunning;
             _apacheStop.Enabled = !_busy && _apache.IsRunning;
+            _apacheRestart.Enabled = !_busy;
             _mysqlStart.Enabled = !_busy && !_mysql.IsRunning;
             _mysqlStop.Enabled = !_busy && _mysql.IsRunning;
+            _mysqlRestart.Enabled = !_busy;
             _startAll.Enabled = !_busy && (!_apache.IsRunning || !_mysql.IsRunning);
             _stopAll.Enabled = !_busy && (_apache.IsRunning || _mysql.IsRunning);
 
@@ -1246,6 +1385,13 @@ namespace USBWebServer
                     (_mysql.IsRunning ? "rodando" : "parado");
                 _trayStartAll.Enabled = _startAll.Enabled;
                 _trayStopAll.Enabled = _stopAll.Enabled;
+                _trayRestartAll.Enabled = !_busy;
+                _trayApacheStart.Enabled = _apacheStart.Enabled;
+                _trayApacheStop.Enabled = _apacheStop.Enabled;
+                _trayApacheRestart.Enabled = !_busy;
+                _trayMysqlStart.Enabled = _mysqlStart.Enabled;
+                _trayMysqlStop.Enabled = _mysqlStop.Enabled;
+                _trayMysqlRestart.Enabled = !_busy;
             }
         }
 
