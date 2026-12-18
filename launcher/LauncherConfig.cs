@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace USBWebServer
+{
+    /// <summary>
+    /// Lê settings/usbwebserver.ini e gera os arquivos de configuração
+    /// do Apache, do PHP e do MySQL a partir dos modelos em settings/,
+    /// substituindo os placeholders pelo caminho atual da pasta.
+    /// Assim o pacote continua portátil (funciona de pendrive).
+    /// </summary>
+    internal sealed class LauncherConfig
+    {
+        public string BaseDir { get; private set; }
+        public int ApachePort { get; private set; }
+        public int MysqlPort { get; private set; }
+        public string RootDir { get; private set; }
+
+        public string ApacheExe
+        {
+            get { return Path.Combine(BaseDir, "apache2", "bin", "httpd_usbwv8.exe"); }
+        }
+
+        public string MysqlExe
+        {
+            get { return Path.Combine(BaseDir, "mysql", "bin", "mysqld_usbwv8.exe"); }
+        }
+
+        public string HttpdConf
+        {
+            get { return Path.Combine(BaseDir, "apache2", "conf", "httpd.conf"); }
+        }
+
+        public string MysqlIni
+        {
+            get { return Path.Combine(BaseDir, "mysql", "my.ini"); }
+        }
+
+        private LauncherConfig()
+        {
+        }
+
+        public static LauncherConfig Load()
+        {
+            LauncherConfig config = new LauncherConfig();
+            config.BaseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(
+                Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            config.ApachePort = 8080;
+            config.MysqlPort = 3307;
+            config.RootDir = Path.Combine(config.BaseDir, "root");
+
+            string iniPath = Path.Combine(config.BaseDir, "settings", "usbwebserver.ini");
+            if (!File.Exists(iniPath))
+                return config;
+
+            Dictionary<string, Dictionary<string, string>> ini = ParseIni(iniPath);
+
+            int port;
+            string value;
+            if (TryGet(ini, "apache", "port", out value) &&
+                int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out port) &&
+                port > 0 && port <= 65535)
+            {
+                config.ApachePort = port;
+            }
+
+            if (TryGet(ini, "mysql", "port", out value) &&
+                int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out port) &&
+                port > 0 && port <= 65535)
+            {
+                config.MysqlPort = port;
+            }
+
+            if (TryGet(ini, "algemeen", "root", out value) && !string.IsNullOrWhiteSpace(value))
+            {
+                string root = value.Trim().Replace("{path}", config.BaseDir);
+                if (!Path.IsPathRooted(root))
+                    root = Path.Combine(config.BaseDir, root);
+                config.RootDir = Path.GetFullPath(root);
+            }
+
+            return config;
+        }
+
+        /// <summary>
+        /// Gera apache2/conf/httpd.conf, php/php.ini e mysql/my.ini
+        /// a partir dos modelos em settings/.
+        /// </summary>
+        public void GenerateConfigFiles()
+        {
+            string forwardBase = ToForwardSlashes(BaseDir);
+            string forwardRoot = ToForwardSlashes(RootDir);
+
+            GenerateFromTemplate(
+                Path.Combine(BaseDir, "settings", "httpd.conf"),
+                HttpdConf,
+                forwardBase, forwardRoot);
+
+            GenerateFromTemplate(
+                Path.Combine(BaseDir, "settings", "php.ini"),
+                Path.Combine(BaseDir, "php", "php.ini"),
+                forwardBase, forwardRoot);
+
+            // O modelo settings/my.ini hoje não tem placeholders, mas
+            // substituímos mesmo assim, caso um dia passe a ter.
+            GenerateFromTemplate(
+                Path.Combine(BaseDir, "settings", "my.ini"),
+                MysqlIni,
+                forwardBase, forwardRoot);
+
+            Directory.CreateDirectory(Path.Combine(BaseDir, "apache2", "logs"));
+        }
+
+        private void GenerateFromTemplate(string templatePath, string destinationPath,
+            string forwardBase, string forwardRoot)
+        {
+            if (!File.Exists(templatePath))
+            {
+                throw new FileNotFoundException(
+                    "Modelo de configuração não encontrado: " + templatePath +
+                    "\nConfira se a pasta settings está ao lado do executável.",
+                    templatePath);
+            }
+
+            string text = File.ReadAllText(templatePath);
+            text = text.Replace("{path}", forwardBase);
+            text = text.Replace("{rootdir}", forwardRoot);
+            text = text.Replace("{port}", ApachePort.ToString(CultureInfo.InvariantCulture));
+
+            string destinationDir = Path.GetDirectoryName(destinationPath);
+            if (!string.IsNullOrEmpty(destinationDir))
+                Directory.CreateDirectory(destinationDir);
+
+            // Guarda uma cópia do arquivo antigo na primeira vez, para
+            // o caso de alguém ter editado a configuração na mão.
+            string backupPath = destinationPath + ".bak";
+            if (File.Exists(destinationPath) && !File.Exists(backupPath))
+            {
+                try { File.Copy(destinationPath, backupPath); }
+                catch { /* backup é só uma cortesia; não trava a inicialização */ }
+            }
+
+            File.WriteAllText(destinationPath, text, new UTF8Encoding(false));
+        }
+
+        private static string ToForwardSlashes(string path)
+        {
+            return path.Replace('\\', '/');
+        }
+
+        private static bool TryGet(Dictionary<string, Dictionary<string, string>> ini,
+            string section, string key, out string value)
+        {
+            value = null;
+            Dictionary<string, string> values;
+            if (!ini.TryGetValue(section, out values))
+                return false;
+            return values.TryGetValue(key, out value);
+        }
+
+        private static Dictionary<string, Dictionary<string, string>> ParseIni(string path)
+        {
+            Dictionary<string, Dictionary<string, string>> result =
+                new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, string> current = null;
+
+            foreach (string rawLine in File.ReadAllLines(path))
+            {
+                string line = rawLine.Trim();
+                if (line.Length == 0 || line.StartsWith(";") || line.StartsWith("#"))
+                    continue;
+
+                if (line.StartsWith("[") && line.EndsWith("]"))
+                {
+                    string section = line.Substring(1, line.Length - 2).Trim();
+                    if (!result.TryGetValue(section, out current))
+                    {
+                        current = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        result[section] = current;
+                    }
+                    continue;
+                }
+
+                int equals = line.IndexOf('=');
+                if (equals <= 0 || current == null)
+                    continue;
+
+                string key = line.Substring(0, equals).Trim();
+                string value = line.Substring(equals + 1).Trim();
+                current[key] = value;
+            }
+
+            return result;
+        }
+    }
+}

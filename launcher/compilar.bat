@@ -1,0 +1,38 @@
+@echo off
+rem Compila o lancador do USBWebServer sem precisar do Visual Studio,
+rem usando o csc.exe que ja vem com o .NET Framework 4.8 do Windows.
+setlocal
+cd /d "%~dp0"
+
+set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
+if not exist "%CSC%" set CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe
+
+if not exist "%CSC%" (
+  echo Nao achei o csc.exe do .NET Framework.
+  echo Instale o .NET Framework 4.8 ou compile pelo Visual Studio.
+  pause
+  exit /b 1
+)
+
+set ICONE=
+if exist usbwebserver.ico set ICONE=/win32icon:usbwebserver.ico
+
+"%CSC%" /nologo /target:winexe /out:USBWebServer.exe %ICONE% ^
+  /reference:System.dll ^
+  /reference:System.Core.dll ^
+  /reference:System.Drawing.dll ^
+  /reference:System.Windows.Forms.dll ^
+  Program.cs MainForm.cs LauncherConfig.cs ServerProcess.cs
+
+if errorlevel 1 (
+  echo.
+  echo A compilacao falhou. Veja o erro acima.
+  pause
+  exit /b 1
+)
+
+echo.
+echo Pronto: USBWebServer.exe gerado nesta pasta.
+echo Copie ele para a raiz da pasta do USBWebServer
+echo (ao lado das pastas apache2, mysql e php).
+pause
