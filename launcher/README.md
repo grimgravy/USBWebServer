@@ -118,25 +118,30 @@ python gerar-icone.py
 1. Open the `USBWebServer.csproj` file in Visual Studio (2019 or newer).
 2. At the top, switch the configuration from **Debug** to **Release**.
 3. Menu **Build → Build Solution** (or `Ctrl+Shift+B`).
-4. The generated executable is in `bin\Release\USBWebServer.exe`.
+4. The executable is generated as `USBWebServer.exe` in the **root of the
+   USBWebServer folder** (one level above this `launcher` folder), ready to use.
 
 ## How to build — option 2: without Visual Studio
 
 1. Double-click `compilar.bat`.
 2. It uses the `csc.exe` that already comes with .NET Framework 4.8 on Windows and generates
-   `USBWebServer.exe` in this same folder.
+   `USBWebServer.exe` in the **root of the USBWebServer folder** (one level above
+   this `launcher` folder), ready to use.
 
-## Where to put the executable
+## Where the executable goes
 
-The generated `USBWebServer.exe` goes in the **root of the USBWebServer folder**, next to
-the `apache2`, `mysql`, `php`, `phpmyadmin`, `root` and `settings` folders.
+Both build options generate `USBWebServer.exe` directly in the **root of the
+USBWebServer folder**, next to the `apache2`, `mysql`, `php`, `phpmyadmin`,
+`root` and `settings` folders — no copying needed.
 
-Before copying, rename the old executable so you do not lose it, for
-example `usbwebserver-original.exe`. That way, if something goes wrong, you can just go back.
+If you still have an old executable there that you want to keep, rename it
+before building, for example to `usbwebserver-original.exe`. That way, if
+something goes wrong, you can just go back.
 
 ## How to test
 
-1. Copy the new `USBWebServer.exe` to the root, as explained above.
+1. Build it with either option above; `USBWebServer.exe` appears in the root
+   of the USBWebServer folder.
 2. Open it. The window opens on the **Geral** page, in the style of the original,
    showing the ports read from the ini and both servers as stopped
    (in the sidebar, Apache and Mysql get the green ✓ badge when running).

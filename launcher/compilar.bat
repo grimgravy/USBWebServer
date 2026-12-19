@@ -17,7 +17,7 @@ if not exist "%CSC%" (
 set ICONE=
 if exist usbwebserver.ico set ICONE=/win32icon:usbwebserver.ico
 
-"%CSC%" /nologo /target:winexe /out:USBWebServer.exe %ICONE% ^
+"%CSC%" /nologo /target:winexe /out:..\USBWebServer.exe %ICONE% ^
   /reference:System.dll ^
   /reference:System.Core.dll ^
   /reference:System.Drawing.dll ^
@@ -32,7 +32,7 @@ if errorlevel 1 (
 )
 
 echo.
-echo Pronto: USBWebServer.exe gerado nesta pasta.
-echo Copie ele para a raiz da pasta do USBWebServer
-echo (ao lado das pastas apache2, mysql e php).
+echo Pronto: USBWebServer.exe gerado na raiz da pasta do USBWebServer
+echo (um nivel acima desta pasta launcher, ao lado das
+echo pastas apache2, mysql e php). Nao precisa copiar nada.
 pause
