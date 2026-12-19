@@ -19,6 +19,8 @@ if exist usbwebserver.ico set ICONE=/win32icon:usbwebserver.ico
 
 set IMAGEM=
 if exist servidor.png set IMAGEM=/resource:servidor.png,USBWebServer.servidor.png
+if exist apache.png set IMAGEM=%IMAGEM% /resource:apache.png,USBWebServer.apache.png
+if exist mysql.png set IMAGEM=%IMAGEM% /resource:mysql.png,USBWebServer.mysql.png
 
 "%CSC%" /nologo /target:winexe /out:..\USBWebServer.exe %ICONE% %IMAGEM% ^
   /reference:System.dll ^

@@ -45,7 +45,8 @@ without changing how it works:
 - Blue sidebar on the right, as in the original: **Geral**,
   **Apache** and **Mysql** (with a green **✓** badge when running),
   **Configurações** (Settings) and **Sobre** (About). Clicking switches the central page:
-  - **Apache** / **Mysql**: status, port and Start/Stop for each one.
+  - **Apache** / **Mysql**: status, port and Start/Stop for each one,
+    with the Apache feather / MySQL dolphin image in the top-right corner.
   - **Configurações**: changes the Apache port, the MySQL port and the
     root folder, and has the **Abrir navegador ao iniciar** (open the
     browser when Apache starts, at `http://localhost:<Apache port>`) and
@@ -118,6 +119,8 @@ without changing how it works:
 | `usbwebserver-icon.png` | Preview of the icon |
 | `gerar-icone.py` | Regenerates the computer case icon (`.ico` + `.png` preview), if you ever want to redraw it |
 | `servidor.png` | Server image shown next to the buttons on the **Geral** page (embedded in the executable) |
+| `apache.png` | Feather image shown on the **Apache** page (embedded in the executable) |
+| `mysql.png` | Dolphin image shown on the **Mysql** page (embedded in the executable) |
 
 ## Icon
 

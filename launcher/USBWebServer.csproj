@@ -53,6 +53,8 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="servidor.png" />
+    <EmbeddedResource Include="apache.png" />
+    <EmbeddedResource Include="mysql.png" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
