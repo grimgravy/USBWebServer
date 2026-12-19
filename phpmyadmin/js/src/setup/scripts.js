@@ -18,8 +18,9 @@ $(function () {
         $('#no_https').remove();
     } else {
         $('#no_https a').on('click', function () {
-            var oldLocation = window.location;
-            window.location.href = 'https:' + oldLocation.href.substring(oldLocation.protocol.length);
+            var httpsUrl = new URL(window.location.href);
+            httpsUrl.protocol = 'https:';
+            window.location.href = httpsUrl.href;
             return false;
         });
     }

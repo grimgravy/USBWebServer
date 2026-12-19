@@ -411,14 +411,14 @@ Functions.escapeJsString = function (unsafe) {
     if (typeof(unsafe) !== 'undefined') {
         return unsafe
             .toString()
-            .replace('\x00', '')
-            .replace('\\', '\\\\')
-            .replace('\'', '\\\'')
-            .replace('&#039;', '\\&#039;')
-            .replace('"', '\\"')
-            .replace('&quot;', '\\&quot;')
-            .replace('\n', '\\n')
-            .replace('\r', '\\r')
+            .replace(/\x00/g, '')
+            .replace(/\\/g, '\\\\')
+            .replace(/'/g, '\\\'')
+            .replace(/&#039;/g, '\\&#039;')
+            .replace(/"/g, '\\"')
+            .replace(/&quot;/g, '\\&quot;')
+            .replace(/\n/g, '\\n')
+            .replace(/\r/g, '\\r')
             .replace(/<\/script/gi, '</\' + \'script');
     } else {
         return false;
