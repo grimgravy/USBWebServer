@@ -1,0 +1,9 @@
+# Compiled launcher (build output goes to the repository root)
+/USBWebServer.exe
+/USBWebServer.exe.config
+/USBWebServer.pdb
+
+# Visual Studio / build folders
+.vs/
+launcher/bin/
+launcher/obj/
