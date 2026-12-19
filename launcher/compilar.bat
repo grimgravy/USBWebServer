@@ -17,7 +17,10 @@ if not exist "%CSC%" (
 set ICONE=
 if exist usbwebserver.ico set ICONE=/win32icon:usbwebserver.ico
 
-"%CSC%" /nologo /target:winexe /out:..\USBWebServer.exe %ICONE% ^
+set IMAGEM=
+if exist servidor.png set IMAGEM=/resource:servidor.png,USBWebServer.servidor.png
+
+"%CSC%" /nologo /target:winexe /out:..\USBWebServer.exe %ICONE% %IMAGEM% ^
   /reference:System.dll ^
   /reference:System.Core.dll ^
   /reference:System.Drawing.dll ^

@@ -51,5 +51,8 @@
     <None Include="usbwebserver-icon.png" Condition="Exists('usbwebserver-icon.png')" />
     <None Include="gerar-icone.py" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="servidor.png" />
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

@@ -38,7 +38,8 @@ without changing how it works:
   stacked on the left — **Root dir** (opens the `root` folder in
   Explorer), **Localhost**, **PHPMyAdmin** and **GitHub do projeto**
   (in the original, the fourth button led to the website; here it leads to the
-  repository) —, an illustration of a server with a globe in the center,
+  repository) —, an image of a server with a globe next to the buttons
+  (`servidor.png`, embedded in the executable),
   server status/ports and **Iniciar tudo** (Start all) /
   **Parar tudo** (Stop all) buttons at the bottom.
 - Blue sidebar on the right, as in the original: **Geral**,
@@ -116,6 +117,7 @@ without changing how it works:
 | `usbwebserver.ico` | Computer case icon used by the executable and the window |
 | `usbwebserver-icon.png` | Preview of the icon |
 | `gerar-icone.py` | Regenerates the computer case icon (`.ico` + `.png` preview), if you ever want to redraw it |
+| `servidor.png` | Server image shown next to the buttons on the **Geral** page (embedded in the executable) |
 
 ## Icon
 

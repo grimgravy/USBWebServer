@@ -6,6 +6,7 @@ using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
 using System.Net.NetworkInformation;
+using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -405,19 +406,38 @@ namespace USBWebServer
             };
             page.Controls.Add(github);
 
-            // Ilustração de servidor com globo, desenhada por código.
-            Panel illustration = new Panel
+            // Imagem do servidor com globo, ao lado dos botões, embutida
+            // no executável (servidor.png). Se o recurso não for
+            // encontrado, volta para a ilustração desenhada por código.
+            Image serverImage = LoadServerImage();
+            if (serverImage != null)
             {
-                Location = new Point(238, 24),
-                Size = new Size(238, 196),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
-            };
-            illustration.Paint += delegate(object sender, PaintEventArgs e)
+                PictureBox picture = new PictureBox
+                {
+                    Location = new Point(238, 24),
+                    Size = new Size(238, 196),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                    BackColor = Color.White,
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    Image = serverImage
+                };
+                page.Controls.Add(picture);
+            }
+            else
             {
-                DrawServerIllustration(e.Graphics, illustration.ClientRectangle);
-            };
-            illustration.Resize += delegate { illustration.Invalidate(); };
-            page.Controls.Add(illustration);
+                Panel illustration = new Panel
+                {
+                    Location = new Point(238, 24),
+                    Size = new Size(238, 196),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Right
+                };
+                illustration.Paint += delegate(object sender, PaintEventArgs e)
+                {
+                    DrawServerIllustration(e.Graphics, illustration.ClientRectangle);
+                };
+                illustration.Resize += delegate { illustration.Invalidate(); };
+                page.Controls.Add(illustration);
+            }
 
             _geralStatus = new Label
             {
@@ -448,6 +468,35 @@ namespace USBWebServer
             page.Controls.Add(loginInfo);
 
             return page;
+        }
+
+        // Carrega a imagem do servidor (servidor.png) embutida no
+        // executável como recurso. Retorna null se não encontrar,
+        // para a página usar a ilustração desenhada por código.
+        private static Image LoadServerImage()
+        {
+            try
+            {
+                Assembly assembly = Assembly.GetExecutingAssembly();
+                using (Stream stream = assembly.GetManifestResourceStream(
+                    "USBWebServer.servidor.png"))
+                {
+                    if (stream == null)
+                    {
+                        return null;
+                    }
+
+                    using (Image image = Image.FromStream(stream))
+                    {
+                        // Cópia em memória, para poder fechar o stream.
+                        return new Bitmap(image);
+                    }
+                }
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         // Desenho vetorial simples: gabinete claro com ventoinha e um
