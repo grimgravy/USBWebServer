@@ -58,7 +58,3 @@ this folder, next to `apache2`, `mysql`, `php`, `phpmyadmin`,
 * Update: PHP version - 8.4.12
 * Update: phpMyAdmin version - 5.2.3
 * Update: MySQL version - 8.0.41
-
-## Official Website
-
-[![Electronic](https://www.usbwebserver.net/images/upload/icons/electronic/publishing_black.svg)](https://www.usbwebserver.net/webserver/)
