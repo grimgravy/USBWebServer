@@ -1,173 +1,173 @@
-# Lançador novo do USBWebServer (C#)
+# New USBWebServer launcher (C#)
 
-Este é um lançador novo, feito do zero em C# (Windows Forms, .NET Framework 4.8,
-sem dependências externas), para substituir o `usbwebserver.exe` original —
-aquele cujo código-fonte não temos, porque veio de terceiro e só os
-componentes (Apache, PHP, MySQL, phpMyAdmin) foram atualizados.
+This is a new launcher, built from scratch in C# (Windows Forms, .NET Framework 4.8,
+with no external dependencies), to replace the original `usbwebserver.exe` —
+the one whose source code we do not have, because it came from a third party and only the
+components (Apache, PHP, MySQL, phpMyAdmin) were updated.
 
-Ele faz o mesmo papel do original:
+It plays the same role as the original:
 
-- Lê as portas de `settings/usbwebserver.ini`.
-- Gera `apache2/conf/httpd.conf`, `php/php.ini` e `mysql/my.ini` a partir dos
-  modelos da pasta `settings/`, trocando `{path}`, `{port}` e `{rootdir}` pelo
-  caminho atual da pasta. Por isso continua portátil: funciona de pendrive e
-  de qualquer pasta.
-- Inicia e para o Apache (`apache2/bin/httpd_usbwv8.exe`) e o MySQL
-  (`mysql/bin/mysqld_usbwv8.exe`) escondidos, mostrando o status de cada um.
-- Tem botões para abrir o `localhost` e o phpMyAdmin no navegador.
-- Minimizar manda a janela para a bandeja do sistema (segundo plano),
-  com os servidores continuando rodando.
-- Ao fechar a janela (botão X), para os dois servidores antes de sair.
+- Reads the ports from `settings/usbwebserver.ini`.
+- Generates `apache2/conf/httpd.conf`, `php/php.ini` and `mysql/my.ini` from the
+  templates in the `settings/` folder, replacing `{path}`, `{port}` and `{rootdir}` with
+  the current folder path. That is why it stays portable: it works from a USB flash drive and
+  from any folder.
+- Starts and stops Apache (`apache2/bin/httpd_usbwv8.exe`) and MySQL
+  (`mysql/bin/mysqld_usbwv8.exe`) hidden, showing the status of each one.
+- Has buttons to open `localhost` and phpMyAdmin in the browser.
+- Minimizing sends the window to the system tray (background),
+  with the servers continuing to run.
+- When the window is closed (X button), it stops both servers before exiting.
 
-Login do MySQL / phpMyAdmin: usuário **root**, senha **usbw**.
+MySQL / phpMyAdmin login: user **root**, password **usbw**.
 
-## Visual no estilo do original
+## Look in the style of the original
 
-A janela foi redesenhada para ficar parecida com a do USBWebserver
-original, sem mudar o funcionamento:
+The window was redesigned to look like the original USBWebserver one,
+without changing how it works:
 
-- Moldura e cabeçalho azul-marinho, com o nome **USBWebserver** em
-  branco no topo e o ícone de gabinete ao lado.
-- Área central branca. Na página **Geral**, botões azul-marinho
-  empilhados à esquerda — **Root dir** (abre a pasta `root` no
-  Explorer), **Localhost**, **PHPMyAdmin** e **GitHub do projeto**
-  (no original o quarto botão levava ao site; aqui leva ao
-  repositório) —, ilustração de servidor com globo no centro,
-  status/portas dos servidores e botões **Iniciar tudo** /
-  **Parar tudo** embaixo.
-- Barra lateral azul à direita, como no original: **Geral**,
-  **Apache** e **Mysql** (com selo **✓** verde quando rodando),
-  **Configurações** e **Sobre**. Clicar troca a página central:
-  - **Apache** / **Mysql**: status, porta e Iniciar/Parar de cada um.
-  - **Configurações**: troca a porta do Apache, a porta do MySQL e a
-    pasta raiz, gravando em `settings/usbwebserver.ini`. Vale na
-    próxima inicialização dos servidores (com servidor rodando, feche
-    e abra o lançador de novo).
-  - **Sobre**: slogan *"Seu servidor web portátil, pronto em
-    segundos"*, versões dos componentes, login e crédito ao projeto
-    original.
-- Rodapé com `www.UsbWebserver.net` e botão **Registro de mensagens**,
-  que abre/fecha o registro (ele também abre sozinho quando dá erro).
-- Ícone de gabinete de computador (torre de PC azul com botão de
-  ligar verde aceso) — ele vira o ícone do executável e da janela.
-  Os arquivos binários do ícone (`usbwebserver.ico` e a prévia
-  `usbwebserver-icon.png`) não ficam no repositório: eles são gerados
-  pelo script `gerar-icone.py` (veja "Ícone (opcional)" abaixo). Sem
-  gerar o ícone, o projeto compila do mesmo jeito, só fica com o ícone
-  padrão do Windows.
+- Navy blue frame and header, with the name **USBWebserver** in
+  white at the top and the computer case icon next to it.
+- White central area. On the **Geral** (General) page, navy blue buttons
+  stacked on the left — **Root dir** (opens the `root` folder in
+  Explorer), **Localhost**, **PHPMyAdmin** and **GitHub do projeto**
+  (in the original, the fourth button led to the website; here it leads to the
+  repository) —, an illustration of a server with a globe in the center,
+  server status/ports and **Iniciar tudo** (Start all) /
+  **Parar tudo** (Stop all) buttons at the bottom.
+- Blue sidebar on the right, as in the original: **Geral**,
+  **Apache** and **Mysql** (with a green **✓** badge when running),
+  **Configurações** (Settings) and **Sobre** (About). Clicking switches the central page:
+  - **Apache** / **Mysql**: status, port and Start/Stop for each one.
+  - **Configurações**: changes the Apache port, the MySQL port and the
+    root folder, saving to `settings/usbwebserver.ini`. It takes effect on the
+    next server startup (with a server running, close
+    and reopen the launcher).
+  - **Sobre**: slogan *"Your portable web server, ready in
+    seconds"*, component versions, login and credit to the original
+    project.
+- Footer with `www.UsbWebserver.net` and a **Registro de mensagens** (Message log)
+  button, which opens/closes the log (it also opens by itself when an error occurs).
+- Computer case icon (blue PC tower with a lit green
+  power button) — it becomes the icon of the executable and of the window.
+  The icon binary files (`usbwebserver.ico` and the preview
+  `usbwebserver-icon.png`) are not kept in the repository: they are generated
+  by the `gerar-icone.py` script (see "Icon (optional)" below). Without
+  generating the icon, the project builds just the same, only with the default
+  Windows icon.
 
-## Minimizar para a bandeja (segundo plano)
+## Minimizing to the tray (background)
 
-- Ao **minimizar** a janela (botão **–**), ela some da barra de tarefas
-  e fica só na bandeja do sistema, perto do relógio, com o ícone do
-  gabinete. O Apache e o MySQL **continuam rodando** normalmente.
-  Na primeira vez aparece um balãozinho avisando disso.
-- Para reabrir, **clique duas vezes** no ícone da bandeja, ou clique
-  com o botão direito e escolha **Abrir**.
-- No menu do botão direito também dá para **Iniciar tudo**, **Parar
-  tudo** e **Reiniciar tudo** sem abrir a janela, além dos submenus
-  **Apache** e **MySQL**, cada um com **Iniciar**, **Parar** e
-  **Reiniciar** só daquele servidor. Reiniciar para o servidor
-  (aguardando a parada completa) e sobe de novo; se ele já estiver
-  parado, o Reiniciar simplesmente inicia. As páginas **Apache** e
-  **Mysql** da janela também ganharam botão **Reiniciar**. Passando o
-  mouse sobre o ícone, ele mostra se o Apache e o MySQL estão rodando
-  ou parados.
-- Atenção à diferença: **minimizar** só esconde a janela na bandeja.
-  Já o botão **X** (ou **Sair** no menu da bandeja) **encerra o
-  programa de verdade**, parando os dois servidores antes de sair,
-  como sempre foi.
+- When you **minimize** the window (**–** button), it disappears from the taskbar
+  and stays only in the system tray, near the clock, with the computer case
+  icon. Apache and MySQL **keep running** normally.
+  The first time, a small balloon appears warning about this.
+- To reopen it, **double-click** the tray icon, or right-click
+  and choose **Abrir** (Open).
+- In the right-click menu you can also **Iniciar tudo**, **Parar
+  tudo** and **Reiniciar tudo** (Restart all) without opening the window, as well as the
+  **Apache** and **MySQL** submenus, each with **Iniciar**, **Parar** and
+  **Reiniciar** for that server only. Restarting stops the server
+  (waiting for it to stop completely) and starts it again; if it is already
+  stopped, Restart simply starts it. The **Apache** and
+  **Mysql** pages in the window also gained a **Reiniciar** button. Hovering the
+  mouse over the icon shows whether Apache and MySQL are running
+  or stopped.
+- Note the difference: **minimizing** only hides the window in the tray.
+  The **X** button (or **Sair** in the tray menu), on the other hand, **really closes the
+  program**, stopping both servers before exiting,
+  as it always did.
 
-> Atenção às portas: o lançador respeita o que estiver em
-> `settings/usbwebserver.ini`. No repositório hoje esse arquivo está com
-> Apache na **8080** e MySQL na **3307**, embora o README do projeto fale em
-> 80 e 3306. Se quiser 80/3306, edite o ini antes de abrir o lançador
-> (lembrando que a porta 80 pode pedir permissão de administrador e pode
-> estar ocupada por outro programa).
+> Note about the ports: the launcher respects whatever is in
+> `settings/usbwebserver.ini`. In the repository today, that file has
+> Apache on **8080** and MySQL on **3307**, even though the project README mentions
+> 80 and 3306. If you want 80/3306, edit the ini before opening the launcher
+> (keeping in mind that port 80 may ask for administrator permission and may
+> be taken by another program).
 
-## Arquivos
+## Files
 
-| Arquivo | O que é |
+| File | What it is |
 | --- | --- |
-| `USBWebServer.csproj` | Projeto para abrir no Visual Studio |
-| `Program.cs` | Ponto de partida (impede abrir duas vezes) |
-| `MainForm.cs` | A janela, os botões e o registro de mensagens |
-| `LauncherConfig.cs` | Lê o ini e gera os arquivos de configuração |
-| `ServerProcess.cs` | Inicia/para Apache e MySQL com segurança |
-| `App.config` | Declara o .NET Framework 4.8 |
-| `compilar.bat` | Compila sem Visual Studio |
-| `gerar-icone.py` | Gera o ícone de gabinete (`.ico` + prévia `.png`) |
+| `USBWebServer.csproj` | Project to open in Visual Studio |
+| `Program.cs` | Entry point (prevents opening twice) |
+| `MainForm.cs` | The window, the buttons and the message log |
+| `LauncherConfig.cs` | Reads the ini and generates the configuration files |
+| `ServerProcess.cs` | Starts/stops Apache and MySQL safely |
+| `App.config` | Declares .NET Framework 4.8 |
+| `compilar.bat` | Builds without Visual Studio |
+| `gerar-icone.py` | Generates the computer case icon (`.ico` + `.png` preview) |
 
-## Ícone (opcional, antes de compilar)
+## Icon (optional, before building)
 
-Para o executável sair com o ícone de gabinete, gere o ícone uma vez
-nesta pasta (precisa de Python com a biblioteca Pillow):
+For the executable to come out with the computer case icon, generate the icon once
+in this folder (requires Python with the Pillow library):
 
 ```
 pip install Pillow
 python gerar-icone.py
 ```
 
-Isso cria `usbwebserver.ico` e `usbwebserver-icon.png` aqui. Depois é
-só compilar normalmente, por qualquer uma das opções abaixo. Se pular
-este passo, compila igual, só sem o ícone personalizado.
+This creates `usbwebserver.ico` and `usbwebserver-icon.png` here. Then just
+build normally, using either option below. If you skip
+this step, it builds the same, just without the custom icon.
 
-## Como compilar — opção 1: Visual Studio
+## How to build — option 1: Visual Studio
 
-1. Abra o arquivo `USBWebServer.csproj` no Visual Studio (2019 ou mais novo).
-2. No topo, troque a configuração de **Debug** para **Release**.
-3. Menu **Compilar → Compilar Solução** (ou `Ctrl+Shift+B`).
-4. O executável gerado fica em `bin\Release\USBWebServer.exe`.
+1. Open the `USBWebServer.csproj` file in Visual Studio (2019 or newer).
+2. At the top, switch the configuration from **Debug** to **Release**.
+3. Menu **Build → Build Solution** (or `Ctrl+Shift+B`).
+4. The generated executable is in `bin\Release\USBWebServer.exe`.
 
-## Como compilar — opção 2: sem Visual Studio
+## How to build — option 2: without Visual Studio
 
-1. Dê dois cliques em `compilar.bat`.
-2. Ele usa o `csc.exe` que já vem com o .NET Framework 4.8 do Windows e gera
-   o `USBWebServer.exe` nesta mesma pasta.
+1. Double-click `compilar.bat`.
+2. It uses the `csc.exe` that already comes with .NET Framework 4.8 on Windows and generates
+   `USBWebServer.exe` in this same folder.
 
-## Onde colocar o executável
+## Where to put the executable
 
-O `USBWebServer.exe` gerado vai na **raiz da pasta do USBWebServer**, ao lado
-das pastas `apache2`, `mysql`, `php`, `phpmyadmin`, `root` e `settings`.
+The generated `USBWebServer.exe` goes in the **root of the USBWebServer folder**, next to
+the `apache2`, `mysql`, `php`, `phpmyadmin`, `root` and `settings` folders.
 
-Antes de copiar, renomeie o executável antigo para não perder ele, por
-exemplo `usbwebserver-original.exe`. Assim, se algo der errado, é só voltar.
+Before copying, rename the old executable so you do not lose it, for
+example `usbwebserver-original.exe`. That way, if something goes wrong, you can just go back.
 
-## Como testar
+## How to test
 
-1. Copie o novo `USBWebServer.exe` para a raiz, como explicado acima.
-2. Abra ele. A janela abre na página **Geral**, no estilo do original,
-   mostrando as portas lidas do ini e os dois servidores como parados
-   (na barra lateral, Apache e Mysql ganham o selo ✓ verde ao rodar).
-3. Clique em **Iniciar tudo**. Apache e MySQL devem ficar "Rodando" em
-   poucos segundos. As mensagens deles aparecem no registro da janela.
-4. Clique em **Abrir localhost**: deve abrir a página da pasta `root`.
-5. Clique em **PHPMyAdmin** e entre com `root` / `usbw`. Teste também
-   **Root dir** (abre a pasta `root`), as páginas **Apache**/**Mysql**
-   da barra lateral e a página **Configurações** (trocar uma porta,
-   salvar e conferir o `settings/usbwebserver.ini`).
-6. Minimize a janela: ela deve sumir para a bandeja do sistema (perto
-   do relógio) e o site continuar respondendo. Clique duas vezes no
-   ícone da bandeja para reabrir.
-7. Clique em **Parar tudo** (ou feche a janela no X) e confira que os
-   dois voltam para "Parado" e o site para de responder.
+1. Copy the new `USBWebServer.exe` to the root, as explained above.
+2. Open it. The window opens on the **Geral** page, in the style of the original,
+   showing the ports read from the ini and both servers as stopped
+   (in the sidebar, Apache and Mysql get the green ✓ badge when running).
+3. Click **Iniciar tudo**. Apache and MySQL should become "Rodando" (Running) in
+   a few seconds. Their messages appear in the window log.
+4. Click **Abrir localhost** (Open localhost): it should open the page from the `root` folder.
+5. Click **PHPMyAdmin** and log in with `root` / `usbw`. Also test
+   **Root dir** (opens the `root` folder), the **Apache**/**Mysql** pages
+   in the sidebar and the **Configurações** page (change a port,
+   save and check `settings/usbwebserver.ini`).
+6. Minimize the window: it should disappear to the system tray (near
+   the clock) and the site should keep responding. Double-click the
+   tray icon to reopen it.
+7. Click **Parar tudo** (or close the window with the X) and check that
+   both go back to "Parado" (Stopped) and the site stops responding.
 
-Se algo falhar:
+If something fails:
 
-- **"A porta já está em uso"**: outro programa está usando a porta do ini
-  (um Apache/MySQL já aberto, por exemplo). Feche ele ou troque a porta no
+- **"A porta já está em uso"** ("The port is already in use"): another program is using the port from the ini
+  (an Apache/MySQL already open, for example). Close it or change the port in
   `settings/usbwebserver.ini`.
-- **Servidor para logo depois de iniciar**: veja o registro na janela.
-  Erros do Apache também ficam em `apache2/logs/error.log` e os do MySQL
-  nos arquivos `.err` dentro de `mysql/data`.
-- **Erro de DLL faltando**: instale o Microsoft Visual C++ Redistributable
-  (x64) mais recente.
+- **Server stops right after starting**: check the log in the window.
+  Apache errors are also in `apache2/logs/error.log` and MySQL ones
+  in the `.err` files inside `mysql/data`.
+- **Missing DLL error**: install the latest Microsoft Visual C++ Redistributable
+  (x64).
 
-Detalhe: na primeira vez que gera cada arquivo de configuração, o lançador
-guarda uma cópia do arquivo anterior com `.bak` no nome (por exemplo
-`httpd.conf.bak`), para o caso de alguma edição manual se perder.
+Detail: the first time it generates each configuration file, the launcher
+keeps a copy of the previous file with `.bak` in the name (for example
+`httpd.conf.bak`), in case some manual edit gets lost.
 
-## O que ficou para uma próxima versão
+## What is left for a future version
 
-- Idiomas usando os arquivos `lang/*.ini` (hoje a interface é só em pt-BR).
-- Iniciar automaticamente ao abrir (opções `slocal`/`hide`/`local` do ini).
+- Languages using the `lang/*.ini` files (today the interface is only in pt-BR).
+- Starting automatically when opened (`slocal`/`hide`/`local` options in the ini).
