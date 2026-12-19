@@ -418,7 +418,7 @@ Functions.escapeJsString = function (unsafe) {
             .replace('"', '\\"')
             .replace('&quot;', '\\&quot;')
             .replace('\n', '\n')
-            .replace('\r', '\r')
+            .replace('\r', '\\r')
             .replace(/<\/script/gi, '</\' + \'script');
     } else {
         return false;
