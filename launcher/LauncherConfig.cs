@@ -18,6 +18,12 @@ namespace USBWebServer
         public int ApachePort { get; private set; }
         public int MysqlPort { get; private set; }
         public string RootDir { get; private set; }
+
+        // Opções da seção [algemeen], com as mesmas chaves do
+        // USBWebserver original: "local" abre o navegador quando o
+        // Apache sobe; "hide" abre o programa oculto na bandeja.
+        public bool OpenBrowserOnStart { get; private set; }
+        public bool HideOnStart { get; private set; }
         public string ApacheExe
         {
             get { return Path.Combine(BaseDir, "apache2", "bin", "httpd_usbwv8.exe"); }
@@ -81,17 +87,35 @@ namespace USBWebServer
                 config.RootDir = Path.GetFullPath(root);
             }
 
+            if (TryGet(ini, "algemeen", "local", out value))
+                config.OpenBrowserOnStart = IsIniTrue(value);
+
+            if (TryGet(ini, "algemeen", "hide", out value))
+                config.HideOnStart = IsIniTrue(value);
+
             return config;
         }
 
+        // No ini do original as opções são 1 (ligado) e 0 (desligado);
+        // aceitamos também "true" por tolerância.
+        private static bool IsIniTrue(string value)
+        {
+            string text = (value ?? "").Trim();
+            return text == "1" ||
+                string.Equals(text, "true", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>
-        /// Grava porta do Apache, porta do MySQL e pasta raiz em
+        /// Grava porta do Apache, porta do MySQL, pasta raiz e as
+        /// opções de abrir o navegador / ocultar ao iniciar em
         /// settings/usbwebserver.ini, preservando as demais linhas e
-        /// seções do arquivo. Se applyToMemory for true, os valores
-        /// novos também passam a valer neste lançador já aberto.
+        /// seções do arquivo. Se applyToMemory for true, portas e raiz
+        /// novas também passam a valer neste lançador já aberto; as
+        /// duas opções valem de imediato em qualquer caso (a de
+        /// ocultar, naturalmente, só na próxima abertura do programa).
         /// </summary>
         public void SaveSettings(int apachePort, int mysqlPort, string rootDir,
-            bool applyToMemory)
+            bool openBrowserOnStart, bool hideOnStart, bool applyToMemory)
         {
             string settingsDir = Path.Combine(BaseDir, "settings");
             Directory.CreateDirectory(settingsDir);
@@ -108,8 +132,15 @@ namespace USBWebServer
             SetIniValue(lines, "mysql", "port",
                 mysqlPort.ToString(CultureInfo.InvariantCulture));
             SetIniValue(lines, "algemeen", "root", rootValue);
+            SetIniValue(lines, "algemeen", "local",
+                openBrowserOnStart ? "1" : "0");
+            SetIniValue(lines, "algemeen", "hide",
+                hideOnStart ? "1" : "0");
 
             File.WriteAllLines(iniPath, lines.ToArray(), new UTF8Encoding(false));
+
+            OpenBrowserOnStart = openBrowserOnStart;
+            HideOnStart = hideOnStart;
 
             if (applyToMemory)
             {

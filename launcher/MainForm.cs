@@ -49,6 +49,8 @@ namespace USBWebServer
         private NumericUpDown _apachePortInput;
         private NumericUpDown _mysqlPortInput;
         private TextBox _rootDirInput;
+        private CheckBox _openBrowserCheck;
+        private CheckBox _hideOnStartCheck;
 
         private NotifyIcon _trayIcon;
         private ContextMenuStrip _trayMenu;
@@ -66,9 +68,17 @@ namespace USBWebServer
         private bool _closeAfterStop;
         private bool _trayBalloonShown;
 
+        // "Ocultar USBWebserver ao iniciar": a primeira tentativa de
+        // mostrar a janela é segurada (ver SetVisibleCore), para o
+        // programa nascer só no ícone da bandeja, sem piscar na tela.
+        private bool _startHiddenPending;
+
         public MainForm()
         {
             _config = LauncherConfig.Load();
+            _startHiddenPending = _config.HideOnStart;
+            if (_startHiddenPending)
+                ShowInTaskbar = false;
             CreateServerProcesses();
 
             BuildInterface();
@@ -362,6 +372,8 @@ namespace USBWebServer
                 _apachePortInput.Value = _config.ApachePort;
                 _mysqlPortInput.Value = _config.MysqlPort;
                 _rootDirInput.Text = _config.RootDir;
+                _openBrowserCheck.Checked = _config.OpenBrowserOnStart;
+                _hideOnStartCheck.Checked = _config.HideOnStart;
             }
         }
 
@@ -663,21 +675,21 @@ namespace USBWebServer
             _apachePortInput = MakePortInput(72);
             page.Controls.Add(_apachePortInput);
 
-            page.Controls.Add(MakeFieldLabel("Porta do MySQL", 116));
-            _mysqlPortInput = MakePortInput(116);
+            page.Controls.Add(MakeFieldLabel("Porta do MySQL", 112));
+            _mysqlPortInput = MakePortInput(112);
             page.Controls.Add(_mysqlPortInput);
 
-            page.Controls.Add(MakeFieldLabel("Pasta raiz (root)", 160));
+            page.Controls.Add(MakeFieldLabel("Pasta raiz (root)", 152));
             _rootDirInput = new TextBox
             {
-                Location = new Point(190, 160),
+                Location = new Point(190, 152),
                 Size = new Size(196, 26),
                 Font = new Font("Segoe UI", 10f),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
             page.Controls.Add(_rootDirInput);
 
-            Button browse = MakeButton("Procurar...", 394, 158, 86, NavyButton, Color.White);
+            Button browse = MakeButton("Procurar...", 394, 150, 86, NavyButton, Color.White);
             browse.Height = 30;
             browse.Font = new Font("Segoe UI", 9.5f);
             browse.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -694,7 +706,17 @@ namespace USBWebServer
             };
             page.Controls.Add(browse);
 
-            Button save = MakeButton("Salvar", 190, 204, 140, Success, Color.White);
+            // As duas opções do programa original, gravadas nas chaves
+            // "local" e "hide" da seção [algemeen] do ini.
+            _openBrowserCheck = MakeCheckBox("Abrir navegador ao iniciar", 192);
+            _openBrowserCheck.Checked = _config.OpenBrowserOnStart;
+            page.Controls.Add(_openBrowserCheck);
+
+            _hideOnStartCheck = MakeCheckBox("Ocultar USBWebserver ao iniciar", 220);
+            _hideOnStartCheck.Checked = _config.HideOnStart;
+            page.Controls.Add(_hideOnStartCheck);
+
+            Button save = MakeButton("Salvar", 190, 252, 140, Success, Color.White);
             save.Click += delegate { SaveSettings(); };
             page.Controls.Add(save);
 
@@ -703,7 +725,7 @@ namespace USBWebServer
                 Text = "As mudanças são gravadas em settings\\usbwebserver.ini e\n" +
                        "valem na próxima inicialização dos servidores.",
                 AutoSize = true,
-                Location = new Point(24, 256),
+                Location = new Point(24, 302),
                 ForeColor = MutedText
             };
             page.Controls.Add(note);
@@ -736,6 +758,20 @@ namespace USBWebServer
             };
         }
 
+        private static CheckBox MakeCheckBox(string text, int y)
+        {
+            return new CheckBox
+            {
+                Text = text,
+                AutoSize = true,
+                Location = new Point(190, y),
+                Font = new Font("Segoe UI", 10.5f),
+                ForeColor = DarkText,
+                BackColor = Color.White,
+                Cursor = Cursors.Hand
+            };
+        }
+
         private void SaveSettings()
         {
             int apachePort = (int)_apachePortInput.Value;
@@ -765,10 +801,13 @@ namespace USBWebServer
             bool anyRunning = _apache.IsRunning || _mysql.IsRunning;
             try
             {
-                // Com servidor rodando, grava só no ini: os valores novos
-                // passam a valer quando o lançador for aberto de novo.
-                // Com tudo parado, aplica já e recria os processos.
-                _config.SaveSettings(apachePort, mysqlPort, rootDir, !anyRunning);
+                // Com servidor rodando, portas e raiz novas só valem
+                // quando o lançador for aberto de novo. Com tudo parado,
+                // aplica já e recria os processos. As duas opções
+                // (navegador/ocultar) valem de imediato em qualquer caso.
+                _config.SaveSettings(apachePort, mysqlPort, rootDir,
+                    _openBrowserCheck.Checked, _hideOnStartCheck.Checked,
+                    !anyRunning);
                 if (!anyRunning)
                     CreateServerProcesses();
             }
@@ -779,7 +818,11 @@ namespace USBWebServer
             }
 
             Log("Configurações salvas: Apache porta " + apachePort +
-                ", MySQL porta " + mysqlPort + ", raiz " + rootDir + ".");
+                ", MySQL porta " + mysqlPort + ", raiz " + rootDir +
+                ", abrir navegador ao iniciar: " +
+                (_openBrowserCheck.Checked ? "sim" : "não") +
+                ", ocultar ao iniciar: " +
+                (_hideOnStartCheck.Checked ? "sim" : "não") + ".");
             RefreshStatus();
             MessageBox.Show(
                 anyRunning
@@ -1006,6 +1049,23 @@ namespace USBWebServer
             _trayIcon.DoubleClick += delegate { RestoreFromTray(); };
         }
 
+        // Com "Ocultar USBWebserver ao iniciar" ligado, a janela não
+        // aparece na abertura: fica só o ícone na bandeja (os
+        // servidores não sobem sozinhos por causa disso). O clique
+        // duplo no ícone mostra a janela normalmente, pois depois da
+        // primeira vez esta trava já foi consumida.
+        protected override void SetVisibleCore(bool value)
+        {
+            if (_startHiddenPending && value)
+            {
+                _startHiddenPending = false;
+                ShowInTaskbar = false;
+                base.SetVisibleCore(false);
+                return;
+            }
+            base.SetVisibleCore(value);
+        }
+
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
@@ -1089,6 +1149,24 @@ namespace USBWebServer
             }
         }
 
+        // "Abrir navegador ao iniciar": chamado só quando o Apache
+        // acabou de subir (Iniciar ou Iniciar tudo, pela janela ou
+        // pela bandeja). Se o navegador não abrir, fica só no registro.
+        private void OpenBrowserOnApacheStart()
+        {
+            string url = LocalUrl("/");
+            try
+            {
+                Process.Start(url);
+                Log("Navegador aberto em " + url + ".");
+            }
+            catch (Exception ex)
+            {
+                Log("Não consegui abrir o navegador em " + url +
+                    ": " + ex.Message);
+            }
+        }
+
         private void OpenExternal(string url)
         {
             try
@@ -1119,6 +1197,8 @@ namespace USBWebServer
 
         private async Task StartServerAsync(ServerProcess server, int port)
         {
+            // Se já estava rodando, não é uma subida nova: retorna sem
+            // reabrir o navegador.
             if (_busy || server.IsRunning)
                 return;
 
@@ -1127,6 +1207,16 @@ namespace USBWebServer
             try
             {
                 await StartOneAsync(server, port);
+
+                // Apache subiu agora e a opção está ligada: abre o
+                // navegador uma vez. Vale para Iniciar do Apache e
+                // para o Iniciar tudo (que passa por aqui), inclusive
+                // pelo menu da bandeja. Reiniciar não abre de novo.
+                if (server == _apache && server.IsRunning &&
+                    _config.OpenBrowserOnStart)
+                {
+                    OpenBrowserOnApacheStart();
+                }
             }
             finally
             {

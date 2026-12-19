@@ -15,6 +15,12 @@ It plays the same role as the original:
 - Starts and stops Apache (`apache2/bin/httpd_usbwv8.exe`) and MySQL
   (`mysql/bin/mysqld_usbwv8.exe`) hidden, showing the status of each one.
 - Has buttons to open `localhost` and phpMyAdmin in the browser.
+- Has the original program's two start options, on the **Configurações**
+  (Settings) page: **Abrir navegador ao iniciar** (open the browser when
+  Apache starts) and **Ocultar USBWebserver ao iniciar** (start hidden in
+  the system tray). They are saved in the `local` and `hide` keys of the
+  `[algemeen]` section of `settings/usbwebserver.ini`, just like the
+  original.
 - Minimizing sends the window to the system tray (background),
   with the servers continuing to run.
 - When the window is closed (X button), it stops both servers before exiting.
@@ -40,9 +46,15 @@ without changing how it works:
   **Configurações** (Settings) and **Sobre** (About). Clicking switches the central page:
   - **Apache** / **Mysql**: status, port and Start/Stop for each one.
   - **Configurações**: changes the Apache port, the MySQL port and the
-    root folder, saving to `settings/usbwebserver.ini`. It takes effect on the
-    next server startup (with a server running, close
-    and reopen the launcher).
+    root folder, and has the **Abrir navegador ao iniciar** (open the
+    browser when Apache starts, at `http://localhost:<Apache port>`) and
+    **Ocultar USBWebserver ao iniciar** (the window starts hidden in the
+    system tray; the servers do not start by themselves) checkboxes,
+    saving to `settings/usbwebserver.ini` (keys `local` and `hide` in the
+    `[algemeen]` section). Ports and root take effect on the next server
+    startup (with a server running, close and reopen the launcher); the
+    two checkboxes apply right away, with hiding naturally taking effect
+    the next time the program is opened.
   - **Sobre**: slogan *"Your portable web server, ready in
     seconds"*, component versions, login and credit to the original
     project.
@@ -75,6 +87,13 @@ without changing how it works:
   The **X** button (or **Sair** in the tray menu), on the other hand, **really closes the
   program**, stopping both servers before exiting,
   as it always did.
+- With **Ocultar USBWebserver ao iniciar** checked on the **Configurações**
+  page, the program already opens hidden in the tray, with no window on
+  screen. Double-click the tray icon to show the window. Hiding only
+  affects the window: Apache and MySQL still start only when you click
+  **Iniciar** / **Iniciar tudo** (in the window or in the tray menu), and
+  with **Abrir navegador ao iniciar** checked, the browser opens at
+  `http://localhost:<Apache port>` as soon as Apache comes up.
 
 > Note about the ports: the launcher respects whatever is in
 > `settings/usbwebserver.ini`. In the repository today, that file has
@@ -151,7 +170,12 @@ something goes wrong, you can just go back.
 5. Click **PHPMyAdmin** and log in with `root` / `usbw`. Also test
    **Root dir** (opens the `root` folder), the **Apache**/**Mysql** pages
    in the sidebar and the **Configurações** page (change a port,
-   save and check `settings/usbwebserver.ini`).
+   check **Abrir navegador ao iniciar** / **Ocultar USBWebserver ao
+   iniciar**, save and check `settings/usbwebserver.ini` — `local=1` /
+   `hide=1` in the `[algemeen]` section; with the browser option on,
+   stopping and starting Apache again should open the browser, and with
+   the hide option on, reopening the program should start it hidden in
+   the tray).
 6. Minimize the window: it should disappear to the system tray (near
    the clock) and the site should keep responding. Double-click the
    tray icon to reopen it.
@@ -176,4 +200,4 @@ keeps a copy of the previous file with `.bak` in the name (for example
 ## What is left for a future version
 
 - Languages using the `lang/*.ini` files (today the interface is only in pt-BR).
-- Starting automatically when opened (`slocal`/`hide`/`local` options in the ini).
+- Starting the servers automatically when opened (the `slocal` option in the ini).
