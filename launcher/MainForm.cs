@@ -416,12 +416,13 @@ namespace USBWebServer
                 {
                     Location = new Point(238, 24),
                     Size = new Size(238, 196),
-                    Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left,
                     BackColor = Color.White,
                     SizeMode = PictureBoxSizeMode.Zoom,
                     Image = serverImage
                 };
                 page.Controls.Add(picture);
+                picture.BringToFront();
             }
             else
             {
@@ -429,7 +430,7 @@ namespace USBWebServer
                 {
                     Location = new Point(238, 24),
                     Size = new Size(238, 196),
-                    Anchor = AnchorStyles.Top | AnchorStyles.Right
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left
                 };
                 illustration.Paint += delegate(object sender, PaintEventArgs e)
                 {
@@ -463,7 +464,7 @@ namespace USBWebServer
                 AutoSize = true,
                 Location = new Point(24, 312),
                 ForeColor = MutedText,
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Left
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
             };
             page.Controls.Add(loginInfo);
 
@@ -877,14 +878,14 @@ namespace USBWebServer
                 Location = new Point(190, 152),
                 Size = new Size(196, 26),
                 Font = new Font("Segoe UI", 10f),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
             };
             page.Controls.Add(_rootDirInput);
 
             Button browse = MakeButton("Procurar...", 394, 150, 86, NavyButton, Color.White);
             browse.Height = 30;
             browse.Font = new Font("Segoe UI", 9.5f);
-            browse.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            browse.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             browse.Click += delegate
             {
                 using (FolderBrowserDialog dialog = new FolderBrowserDialog())
@@ -1076,7 +1077,7 @@ namespace USBWebServer
                 AutoSize = true,
                 Location = new Point(24, 304),
                 Font = new Font("Segoe UI", 10.5f),
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Left
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
             };
             github.LinkClicked += delegate
             {
