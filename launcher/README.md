@@ -50,11 +50,9 @@ without changing how it works:
   button, which opens/closes the log (it also opens by itself when an error occurs).
 - Computer case icon (blue PC tower with a lit green
   power button) — it becomes the icon of the executable and of the window.
-  The icon binary files (`usbwebserver.ico` and the preview
-  `usbwebserver-icon.png`) are not kept in the repository: they are generated
-  by the `gerar-icone.py` script (see "Icon (optional)" below). Without
-  generating the icon, the project builds just the same, only with the default
-  Windows icon.
+  The icon files (`usbwebserver.ico` and the preview
+  `usbwebserver-icon.png`) are included in this folder, so the project
+  builds with the custom icon right away, with nothing to generate first.
 
 ## Minimizing to the tray (background)
 
@@ -96,21 +94,24 @@ without changing how it works:
 | `ServerProcess.cs` | Starts/stops Apache and MySQL safely |
 | `App.config` | Declares .NET Framework 4.8 |
 | `compilar.bat` | Builds without Visual Studio |
-| `gerar-icone.py` | Generates the computer case icon (`.ico` + `.png` preview) |
+| `usbwebserver.ico` | Computer case icon used by the executable and the window |
+| `usbwebserver-icon.png` | Preview of the icon |
+| `gerar-icone.py` | Regenerates the computer case icon (`.ico` + `.png` preview), if you ever want to redraw it |
 
-## Icon (optional, before building)
+## Icon
 
-For the executable to come out with the computer case icon, generate the icon once
-in this folder (requires Python with the Pillow library):
+The computer case icon is already included in this folder
+(`usbwebserver.ico`, with `usbwebserver-icon.png` as a preview), so just
+build normally using either option below and the executable comes out with
+the custom icon.
+
+The `gerar-icone.py` script is only needed if you want to regenerate the
+icon from scratch (requires Python with the Pillow library):
 
 ```
 pip install Pillow
 python gerar-icone.py
 ```
-
-This creates `usbwebserver.ico` and `usbwebserver-icon.png` here. Then just
-build normally, using either option below. If you skip
-this step, it builds the same, just without the custom icon.
 
 ## How to build — option 1: Visual Studio
 
