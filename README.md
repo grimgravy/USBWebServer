@@ -13,11 +13,17 @@ PHP, MySQL and phpMyAdmin) were updated here. Now the project has its own
 Framework 4.8, no external dependencies), with open source code
 in the [`launcher/`](launcher/) folder:
 
-- Portuguese-language window in the style of the original USBWebserver (navy-blue
+- Window in the style of the original USBWebserver (navy-blue
   frame, Root dir/Localhost/PHPMyAdmin buttons on the left and a
   General/Apache/Mysql/Settings/About sidebar), with server
   status, start/stop for each server (or both together) and a settings
   screen for ports and the root folder.
+- Interface language selector on the Settings page, using the
+  `lang/*.ini` files next to the executable (Portuguese by default;
+  English, Deutsch, Espanol and more included). The choice applies
+  right away and is saved in `settings/usbwebserver.ini`. To add a
+  language, copy `lang/English.ini`, rename it and translate the
+  values; it shows up in the selector automatically.
 - Reads the ports from `settings/usbwebserver.ini` and generates the configuration
   files from the templates in the `settings/` folder, so it stays portable:
   it works from any folder or USB flash drive.
@@ -52,6 +58,7 @@ Microsoft runtimes. Install the one that matches your error:
   PHP and MySQL are built with it.
 
 After installing, restart USBWebServer and try again.
+
 ## Database Access
 
 1. Login: root
