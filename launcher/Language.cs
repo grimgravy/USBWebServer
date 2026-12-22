@@ -32,10 +32,19 @@ namespace USBWebServer
                 string dir = Path.Combine(baseDir, "lang");
                 if (Directory.Exists(dir))
                 {
-                    foreach (string file in Directory.GetFiles(dir, "*.ini"))
+                    HashSet<string> seen = new HashSet<string>(
+                        StringComparer.OrdinalIgnoreCase);
+                    foreach (string file in Directory.GetFiles(dir))
                     {
+                        // Only real .ini files: on Windows the "*.ini"
+                        // pattern also matches names like
+                        // English.ini_sample (through the short file
+                        // name), which listed English twice.
+                        if (!string.Equals(Path.GetExtension(file), ".ini",
+                                StringComparison.OrdinalIgnoreCase))
+                            continue;
                         string name = Path.GetFileNameWithoutExtension(file);
-                        if (!string.IsNullOrWhiteSpace(name))
+                        if (!string.IsNullOrWhiteSpace(name) && seen.Add(name))
                             names.Add(name);
                     }
                 }
