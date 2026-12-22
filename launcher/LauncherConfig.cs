@@ -24,6 +24,11 @@ namespace USBWebServer
         // Apache sobe; "hide" abre o programa oculto na bandeja.
         public bool OpenBrowserOnStart { get; private set; }
         public bool HideOnStart { get; private set; }
+
+        // Interface language: name of a file in the lang folder
+        // (without .ini), stored in the original "lang" key.
+        // Empty means Portuguese, the launcher default.
+        public string LanguageName { get; private set; }
         public string ApacheExe
         {
             get { return Path.Combine(BaseDir, "apache2", "bin", "httpd_usbwv8.exe"); }
@@ -56,6 +61,7 @@ namespace USBWebServer
             config.ApachePort = 8080;
             config.MysqlPort = 3307;
             config.RootDir = Path.Combine(config.BaseDir, "root");
+            config.LanguageName = "";
 
             string iniPath = Path.Combine(config.BaseDir, "settings", "usbwebserver.ini");
             if (!File.Exists(iniPath))
@@ -92,6 +98,12 @@ namespace USBWebServer
 
             if (TryGet(ini, "algemeen", "hide", out value))
                 config.HideOnStart = IsIniTrue(value);
+
+            if (TryGet(ini, "algemeen", "lang", out value) &&
+                !string.IsNullOrWhiteSpace(value))
+            {
+                config.LanguageName = value.Trim();
+            }
 
             return config;
         }
@@ -151,6 +163,26 @@ namespace USBWebServer
                     root = Path.Combine(BaseDir, root);
                 RootDir = Path.GetFullPath(root);
             }
+        }
+
+        /// <summary>
+        /// Grava só o idioma da interface em settings/usbwebserver.ini
+        /// (chave "lang" da seção [algemeen], a mesma do original),
+        /// preservando as demais linhas. Vale de imediato.
+        /// </summary>
+        public void SaveLanguage(string languageName)
+        {
+            string settingsDir = Path.Combine(BaseDir, "settings");
+            Directory.CreateDirectory(settingsDir);
+            string iniPath = Path.Combine(settingsDir, "usbwebserver.ini");
+
+            List<string> lines = new List<string>();
+            if (File.Exists(iniPath))
+                lines.AddRange(File.ReadAllLines(iniPath));
+
+            SetIniValue(lines, "algemeen", "lang", languageName ?? "");
+            File.WriteAllLines(iniPath, lines.ToArray(), new UTF8Encoding(false));
+            LanguageName = languageName ?? "";
         }
 
         // Pasta raiz dentro da pasta do USBWebServer é gravada com

@@ -27,7 +27,7 @@ if exist mysql.png set IMAGEM=%IMAGEM% /resource:mysql.png,USBWebServer.mysql.pn
   /reference:System.Core.dll ^
   /reference:System.Drawing.dll ^
   /reference:System.Windows.Forms.dll ^
-  Program.cs MainForm.cs LauncherConfig.cs ServerProcess.cs
+  Program.cs MainForm.cs LauncherConfig.cs Language.cs ServerProcess.cs
 
 if errorlevel 1 (
   echo.

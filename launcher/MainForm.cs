@@ -52,6 +52,26 @@ namespace USBWebServer
         private TextBox _rootDirInput;
         private CheckBox _openBrowserCheck;
         private CheckBox _hideOnStartCheck;
+        private ComboBox _languageInput;
+        private bool _applyingLanguage;
+
+        // Controles com texto traduzido (ver ApplyLanguage)
+        private Button _logToggle;
+        private Button _rootDirButton;
+        private Button _githubButton;
+        private Label _loginInfo;
+        private Label _apacheNote;
+        private Label _mysqlNote;
+        private Label _configTitle;
+        private Label _apachePortFieldLabel;
+        private Label _mysqlPortFieldLabel;
+        private Label _rootDirFieldLabel;
+        private Label _languageFieldLabel;
+        private Button _browseButton;
+        private Button _saveButton;
+        private Label _configNote;
+        private Label _aboutSlogan;
+        private Label _aboutInfo;
 
         private NotifyIcon _trayIcon;
         private ContextMenuStrip _trayMenu;
@@ -64,6 +84,8 @@ namespace USBWebServer
         private ToolStripMenuItem _trayMysqlStart;
         private ToolStripMenuItem _trayMysqlStop;
         private ToolStripMenuItem _trayMysqlRestart;
+        private ToolStripMenuItem _trayOpen;
+        private ToolStripMenuItem _trayExit;
 
         private bool _busy;
         private bool _closeAfterStop;
@@ -77,6 +99,7 @@ namespace USBWebServer
         public MainForm()
         {
             _config = LauncherConfig.Load();
+            Language.Load(_config.BaseDir, _config.LanguageName);
             _startHiddenPending = _config.HideOnStart;
             if (_startHiddenPending)
                 ShowInTaskbar = false;
@@ -84,6 +107,7 @@ namespace USBWebServer
 
             BuildInterface();
             BuildTrayIcon();
+            ApplyLanguage();
             ShowPage(0);
 
             _statusTimer = new Timer { Interval = 1000 };
@@ -217,7 +241,8 @@ namespace USBWebServer
             };
             Controls.Add(sidebar);
 
-            string[] items = { "Geral", "Apache", "Mysql", "Configurações", "Sobre" };
+            string[] items = { Language.T("general"), "Apache", "Mysql",
+                Language.T("settings"), Language.T("about") };
             for (int i = 0; i < items.Length; i++)
             {
                 int pageIndex = i;
@@ -330,7 +355,7 @@ namespace USBWebServer
 
             Button logToggle = new Button
             {
-                Text = "Registro de mensagens",
+                Text = Language.T("logfiles"),
                 Location = new Point(520, 408),
                 Size = new Size(190, 26),
                 Font = new Font("Segoe UI", 9f),
@@ -342,6 +367,7 @@ namespace USBWebServer
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Right
             };
             logToggle.FlatAppearance.BorderSize = 0;
+            _logToggle = logToggle;
             logToggle.Click += delegate
             {
                 _logPanel.Visible = !_logPanel.Visible;
@@ -375,6 +401,12 @@ namespace USBWebServer
                 _rootDirInput.Text = _config.RootDir;
                 _openBrowserCheck.Checked = _config.OpenBrowserOnStart;
                 _hideOnStartCheck.Checked = _config.HideOnStart;
+                if (_languageInput != null)
+                {
+                    _applyingLanguage = true;
+                    _languageInput.SelectedItem = Language.Current;
+                    _applyingLanguage = false;
+                }
             }
         }
 
@@ -385,7 +417,8 @@ namespace USBWebServer
             Panel page = new Panel();
 
             // Botões azul-marinho empilhados à esquerda, como no original.
-            Button rootDir = MakeNavyButton("Root dir", 24, 28);
+            Button rootDir = MakeNavyButton(Language.T("root_dir"), 24, 28);
+            _rootDirButton = rootDir;
             rootDir.Click += delegate { OpenRootDir(); };
             page.Controls.Add(rootDir);
 
@@ -399,7 +432,8 @@ namespace USBWebServer
 
             // No original o quarto botão levava ao site do projeto; aqui
             // ele leva ao repositório do Alan, que é o projeto dele.
-            Button github = MakeNavyButton("GitHub do projeto", 24, 172);
+            Button github = MakeNavyButton(Language.T("github_project"), 24, 172);
+            _githubButton = github;
             github.Click += delegate
             {
                 OpenExternal("https://github.com/grimgravy/USBWebServer");
@@ -449,23 +483,24 @@ namespace USBWebServer
             };
             page.Controls.Add(_geralStatus);
 
-            _startAll = MakeButton("▶  Iniciar tudo", 24, 262, 150, Success, Color.White);
+            _startAll = MakeButton("▶  " + Language.T("start_all"), 24, 262, 150, Success, Color.White);
             _startAll.Click += async delegate { await StartAllAsync(); };
             page.Controls.Add(_startAll);
 
-            _stopAll = MakeButton("■  Parar tudo", 186, 262, 150, Color.White, Danger);
+            _stopAll = MakeButton("■  " + Language.T("stop_all"), 186, 262, 150, Color.White, Danger);
             _stopAll.FlatAppearance.BorderColor = Danger;
             _stopAll.Click += async delegate { await StopAllAsync(); };
             page.Controls.Add(_stopAll);
 
             Label loginInfo = new Label
             {
-                Text = "Login do MySQL / phpMyAdmin:  usuário root  •  senha usbw",
+                Text = Language.T("login_info"),
                 AutoSize = true,
                 Location = new Point(24, 312),
                 ForeColor = MutedText,
                 Anchor = AnchorStyles.Top | AnchorStyles.Left
             };
+            _loginInfo = loginInfo;
             page.Controls.Add(loginInfo);
 
             return page;
@@ -2593,7 +2628,7 @@ namespace USBWebServer
 
             Label status = new Label
             {
-                Text = "●  Parado",
+                Text = "●  " + Language.T("status_stopped"),
                 Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleCenter,
                 Size = new Size(124, 30),
@@ -2612,14 +2647,14 @@ namespace USBWebServer
             };
             page.Controls.Add(port);
 
-            Button start = MakeButton("▶  Iniciar", 24, 148, 140, Success, Color.White);
+            Button start = MakeButton("▶  " + Language.T("start"), 24, 148, 140, Success, Color.White);
             page.Controls.Add(start);
 
-            Button stop = MakeButton("■  Parar", 176, 148, 140, Color.White, Danger);
+            Button stop = MakeButton("■  " + Language.T("stop"), 176, 148, 140, Color.White, Danger);
             stop.FlatAppearance.BorderColor = Danger;
             page.Controls.Add(stop);
 
-            Button restart = MakeButton("↻  Reiniciar", 328, 148, 140,
+            Button restart = MakeButton("↻  " + Language.T("restart"), 328, 148, 140,
                 NavyButton, Color.White);
             page.Controls.Add(restart);
 
@@ -2629,10 +2664,13 @@ namespace USBWebServer
                 Location = new Point(24, 204),
                 ForeColor = MutedText,
                 Text = isApache
-                    ? "Erros do Apache ficam em apache2\\logs\\error.log."
-                    : "Login: usuário root  •  senha usbw\n" +
-                      "Erros do MySQL ficam nos arquivos .err em mysql\\data."
+                    ? Language.T("apache_note")
+                    : Language.T("mysql_note")
             };
+            if (isApache)
+                _apacheNote = note;
+            else
+                _mysqlNote = note;
             page.Controls.Add(note);
 
             // Imagem da página (pena do Apache / golfinho do MySQL),
@@ -2705,41 +2743,46 @@ namespace USBWebServer
 
             Label title = new Label
             {
-                Text = "Configurações",
+                Text = Language.T("settings"),
                 Font = new Font("Segoe UI", 18f, FontStyle.Bold),
                 ForeColor = DarkText,
                 AutoSize = true,
                 Location = new Point(24, 22)
             };
+            _configTitle = title;
             page.Controls.Add(title);
 
-            page.Controls.Add(MakeFieldLabel("Porta do Apache", 72));
-            _apachePortInput = MakePortInput(72);
+            _apachePortFieldLabel = MakeFieldLabel(Language.T("port_apache"), 64);
+            page.Controls.Add(_apachePortFieldLabel);
+            _apachePortInput = MakePortInput(64);
             page.Controls.Add(_apachePortInput);
 
-            page.Controls.Add(MakeFieldLabel("Porta do MySQL", 112));
-            _mysqlPortInput = MakePortInput(112);
+            _mysqlPortFieldLabel = MakeFieldLabel(Language.T("port_mysql"), 104);
+            page.Controls.Add(_mysqlPortFieldLabel);
+            _mysqlPortInput = MakePortInput(104);
             page.Controls.Add(_mysqlPortInput);
 
-            page.Controls.Add(MakeFieldLabel("Pasta raiz (root)", 152));
+            _rootDirFieldLabel = MakeFieldLabel(Language.T("root_dir"), 144);
+            page.Controls.Add(_rootDirFieldLabel);
             _rootDirInput = new TextBox
             {
-                Location = new Point(190, 152),
+                Location = new Point(190, 144),
                 Size = new Size(196, 26),
                 Font = new Font("Segoe UI", 10f),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left
             };
             page.Controls.Add(_rootDirInput);
 
-            Button browse = MakeButton("Procurar...", 394, 150, 86, NavyButton, Color.White);
+            Button browse = MakeButton(Language.T("browse"), 394, 142, 86, NavyButton, Color.White);
             browse.Height = 30;
             browse.Font = new Font("Segoe UI", 9.5f);
             browse.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            _browseButton = browse;
             browse.Click += delegate
             {
                 using (FolderBrowserDialog dialog = new FolderBrowserDialog())
                 {
-                    dialog.Description = "Escolha a pasta raiz do site (root)";
+                    dialog.Description = Language.T("choose_root");
                     if (Directory.Exists(_rootDirInput.Text))
                         dialog.SelectedPath = _rootDirInput.Text;
                     if (dialog.ShowDialog(this) == DialogResult.OK)
@@ -2748,28 +2791,63 @@ namespace USBWebServer
             };
             page.Controls.Add(browse);
 
+            // Idioma da interface: os arquivos da pasta lang, como
+            // no USBWebserver original. Trocar aplica na hora e
+            // grava a chave "lang" do ini.
+            _languageFieldLabel = MakeFieldLabel(Language.T("language"), 184);
+            page.Controls.Add(_languageFieldLabel);
+            _languageInput = new ComboBox
+            {
+                Location = new Point(190, 184),
+                Size = new Size(196, 26),
+                Font = new Font("Segoe UI", 10f),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
+            };
+            foreach (string name in Language.Available(_config.BaseDir))
+                _languageInput.Items.Add(name);
+            if (_languageInput.Items.Count == 0)
+                _languageInput.Items.Add(Language.Current);
+            _applyingLanguage = true;
+            _languageInput.SelectedItem = Language.Current;
+            _applyingLanguage = false;
+            _languageInput.SelectedIndexChanged += delegate
+            {
+                if (_applyingLanguage || _languageInput.SelectedItem == null)
+                    return;
+                string name = _languageInput.SelectedItem.ToString();
+                Language.Load(_config.BaseDir, name);
+                try { _config.SaveLanguage(Language.Current); }
+                catch { /* idioma vale na tela mesmo se o ini falhar */ }
+                ApplyLanguage();
+                RefreshStatus();
+                Log("Idioma: " + Language.Current + ".");
+            };
+            page.Controls.Add(_languageInput);
+
             // As duas opções do programa original, gravadas nas chaves
             // "local" e "hide" da seção [algemeen] do ini.
-            _openBrowserCheck = MakeCheckBox("Abrir navegador ao iniciar", 192);
+            _openBrowserCheck = MakeCheckBox(Language.T("browser_at_startup"), 216);
             _openBrowserCheck.Checked = _config.OpenBrowserOnStart;
             page.Controls.Add(_openBrowserCheck);
 
-            _hideOnStartCheck = MakeCheckBox("Ocultar USBWebserver ao iniciar", 220);
+            _hideOnStartCheck = MakeCheckBox(Language.T("hide_at_startup"), 242);
             _hideOnStartCheck.Checked = _config.HideOnStart;
             page.Controls.Add(_hideOnStartCheck);
 
-            Button save = MakeButton("Salvar", 190, 252, 140, Success, Color.White);
+            Button save = MakeButton(Language.T("save"), 190, 272, 140, Success, Color.White);
+            _saveButton = save;
             save.Click += delegate { SaveSettings(); };
             page.Controls.Add(save);
 
             Label note = new Label
             {
-                Text = "As mudanças são gravadas em settings\\usbwebserver.ini e\n" +
-                       "valem na próxima inicialização dos servidores.",
+                Text = Language.T("config_note"),
                 AutoSize = true,
-                Location = new Point(24, 302),
+                Location = new Point(24, 314),
                 ForeColor = MutedText
             };
+            _configNote = note;
             page.Controls.Add(note);
 
             return page;
@@ -2822,21 +2900,20 @@ namespace USBWebServer
 
             if (rootDir.Length == 0)
             {
-                ShowError("Informe a pasta raiz (root).");
+                ShowError(Language.T("msg_root_empty"));
                 return;
             }
             if (!Directory.Exists(rootDir))
             {
                 DialogResult answer = MessageBox.Show(
-                    "A pasta raiz informada não existe:\n" + rootDir +
-                    "\n\nSalvar mesmo assim?",
+                    string.Format(Language.T("msg_root_missing"), rootDir),
                     "USBWebServer", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (answer != DialogResult.Yes)
                     return;
             }
             if (apachePort == mysqlPort)
             {
-                ShowError("A porta do Apache e a do MySQL não podem ser iguais.");
+                ShowError(Language.T("msg_ports_equal"));
                 return;
             }
 
@@ -2855,7 +2932,7 @@ namespace USBWebServer
             }
             catch (Exception ex)
             {
-                ShowError("Não consegui salvar as configurações.\n" + ex.Message);
+                ShowError(Language.T("msg_save_failed") + ex.Message);
                 return;
             }
 
@@ -2868,10 +2945,8 @@ namespace USBWebServer
             RefreshStatus();
             MessageBox.Show(
                 anyRunning
-                    ? "Configurações salvas no ini. Como há servidor rodando, " +
-                      "feche e abra o lançador de novo para os valores novos valerem."
-                    : "Configurações salvas. Elas valem na próxima " +
-                      "inicialização dos servidores.",
+                    ? Language.T("msg_saved_running")
+                    : Language.T("msg_saved"),
                 "USBWebServer", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -2893,31 +2968,25 @@ namespace USBWebServer
 
             Label slogan = new Label
             {
-                Text = "Seu servidor web portátil, pronto em segundos",
+                Text = Language.T("slogan"),
                 Font = new Font("Segoe UI", 11f, FontStyle.Italic),
                 ForeColor = SidebarBlue,
                 AutoSize = true,
                 Location = new Point(24, 58)
             };
+            _aboutSlogan = slogan;
             page.Controls.Add(slogan);
 
             Label info = new Label
             {
-                AutoSize = true,
+                AutoSize = false,
+                Size = new Size(452, 200),
                 Location = new Point(24, 96),
-                Font = new Font("Segoe UI", 10.5f),
+                Font = new Font("Segoe UI", 10f),
                 ForeColor = DarkText,
-                Text =
-                    "Servidor web portátil para Windows, com Apache, PHP,\n" +
-                    "MySQL e phpMyAdmin. É só descompactar em qualquer\n" +
-                    "pasta (ou pendrive), abrir e usar.\n\n" +
-                    "Componentes: Apache 2.4.65  •  PHP 8.4.12\n" +
-                    "MySQL 8.0.41  •  phpMyAdmin 5.2.3\n\n" +
-                    "Login do MySQL / phpMyAdmin: usuário root, senha usbw.\n\n" +
-                    "Baseado no projeto original USBWebserver\n" +
-                    "(www.UsbWebserver.net), com componentes atualizados\n" +
-                    "e este lançador novo, de código aberto."
+                Text = AboutInfoText()
             };
+            _aboutInfo = info;
             page.Controls.Add(info);
 
             LinkLabel github = new LinkLabel
@@ -3001,6 +3070,116 @@ namespace USBWebServer
             }
             return SystemIcons.Application;
         }
+        // ---------------- Idioma ----------------
+
+        private static string StatusText(bool running)
+        {
+            return Language.T(running ? "status_running" : "status_stopped");
+        }
+
+        // Texto da página Sobre: descrição do lançador mais os
+        // créditos do arquivo de idioma (about_text, com // como
+        // quebra de linha, como no original).
+        private static string AboutInfoText()
+        {
+            string text = Language.T("about_info");
+            string credits = Language.T("about_text").Trim();
+            if (credits.Length > 0)
+            {
+                credits = credits.Replace("//", "\n").Trim();
+                while (credits.Contains("\n\n"))
+                    credits = credits.Replace("\n\n", "\n");
+                text += "\n\n" + credits;
+            }
+            return text;
+        }
+
+        // Aplica os textos do idioma atual em toda a interface.
+        // Chamado na abertura e ao trocar o idioma em Configurações.
+        private void ApplyLanguage()
+        {
+            if (_menuButtons.Count >= 5)
+            {
+                _menuButtons[0].Text = Language.T("general");
+                _menuButtons[3].Text = Language.T("settings");
+                _menuButtons[4].Text = Language.T("about");
+            }
+            if (_logToggle != null)
+                _logToggle.Text = Language.T("logfiles");
+            if (_rootDirButton != null)
+                _rootDirButton.Text = Language.T("root_dir");
+            if (_githubButton != null)
+                _githubButton.Text = Language.T("github_project");
+            if (_loginInfo != null)
+                _loginInfo.Text = Language.T("login_info");
+            if (_startAll != null)
+                _startAll.Text = "▶  " + Language.T("start_all");
+            if (_stopAll != null)
+                _stopAll.Text = "■  " + Language.T("stop_all");
+            if (_apacheStart != null)
+                _apacheStart.Text = "▶  " + Language.T("start");
+            if (_apacheStop != null)
+                _apacheStop.Text = "■  " + Language.T("stop");
+            if (_apacheRestart != null)
+                _apacheRestart.Text = "↻  " + Language.T("restart");
+            if (_mysqlStart != null)
+                _mysqlStart.Text = "▶  " + Language.T("start");
+            if (_mysqlStop != null)
+                _mysqlStop.Text = "■  " + Language.T("stop");
+            if (_mysqlRestart != null)
+                _mysqlRestart.Text = "↻  " + Language.T("restart");
+            if (_apacheNote != null)
+                _apacheNote.Text = Language.T("apache_note");
+            if (_mysqlNote != null)
+                _mysqlNote.Text = Language.T("mysql_note");
+            if (_configTitle != null)
+                _configTitle.Text = Language.T("settings");
+            if (_apachePortFieldLabel != null)
+                _apachePortFieldLabel.Text = Language.T("port_apache");
+            if (_mysqlPortFieldLabel != null)
+                _mysqlPortFieldLabel.Text = Language.T("port_mysql");
+            if (_rootDirFieldLabel != null)
+                _rootDirFieldLabel.Text = Language.T("root_dir");
+            if (_languageFieldLabel != null)
+                _languageFieldLabel.Text = Language.T("language");
+            if (_browseButton != null)
+                _browseButton.Text = Language.T("browse");
+            if (_openBrowserCheck != null)
+                _openBrowserCheck.Text = Language.T("browser_at_startup");
+            if (_hideOnStartCheck != null)
+                _hideOnStartCheck.Text = Language.T("hide_at_startup");
+            if (_saveButton != null)
+                _saveButton.Text = Language.T("save");
+            if (_configNote != null)
+                _configNote.Text = Language.T("config_note");
+            if (_aboutSlogan != null)
+                _aboutSlogan.Text = Language.T("slogan");
+            if (_aboutInfo != null)
+                _aboutInfo.Text = AboutInfoText();
+            if (_trayOpen != null)
+                _trayOpen.Text = Language.T("open");
+            if (_trayStartAll != null)
+                _trayStartAll.Text = Language.T("start_all");
+            if (_trayStopAll != null)
+                _trayStopAll.Text = Language.T("stop_all");
+            if (_trayRestartAll != null)
+                _trayRestartAll.Text = Language.T("restart_all");
+            if (_trayApacheStart != null)
+                _trayApacheStart.Text = Language.T("start");
+            if (_trayApacheStop != null)
+                _trayApacheStop.Text = Language.T("stop");
+            if (_trayApacheRestart != null)
+                _trayApacheRestart.Text = Language.T("restart");
+            if (_trayMysqlStart != null)
+                _trayMysqlStart.Text = Language.T("start");
+            if (_trayMysqlStop != null)
+                _trayMysqlStop.Text = Language.T("stop");
+            if (_trayMysqlRestart != null)
+                _trayMysqlRestart.Text = Language.T("restart");
+            if (_trayExit != null)
+                _trayExit.Text = Language.T("exit");
+        }
+
         // ---------------- Bandeja do sistema ----------------
 
         // Ícone perto do relógio. Minimizar manda a janela para cá
@@ -3010,20 +3189,21 @@ namespace USBWebServer
         {
             _trayMenu = new ContextMenuStrip();
 
-            ToolStripMenuItem openItem = new ToolStripMenuItem("Abrir");
+            ToolStripMenuItem openItem = new ToolStripMenuItem(Language.T("open"));
+            _trayOpen = openItem;
             openItem.Font = new Font(openItem.Font, FontStyle.Bold);
             openItem.Click += delegate { RestoreFromTray(); };
             _trayMenu.Items.Add(openItem);
 
-            _trayStartAll = new ToolStripMenuItem("Iniciar tudo");
+            _trayStartAll = new ToolStripMenuItem(Language.T("start_all"));
             _trayStartAll.Click += async delegate { await StartAllAsync(); };
             _trayMenu.Items.Add(_trayStartAll);
 
-            _trayStopAll = new ToolStripMenuItem("Parar tudo");
+            _trayStopAll = new ToolStripMenuItem(Language.T("stop_all"));
             _trayStopAll.Click += async delegate { await StopAllAsync(); };
             _trayMenu.Items.Add(_trayStopAll);
 
-            _trayRestartAll = new ToolStripMenuItem("Reiniciar tudo");
+            _trayRestartAll = new ToolStripMenuItem(Language.T("restart_all"));
             _trayRestartAll.Click += async delegate { await RestartAllAsync(); };
             _trayMenu.Items.Add(_trayRestartAll);
 
@@ -3032,17 +3212,17 @@ namespace USBWebServer
             // Submenus por servidor: iniciar, parar e reiniciar cada um
             // sem precisar abrir a janela.
             ToolStripMenuItem apacheMenu = new ToolStripMenuItem("Apache");
-            _trayApacheStart = new ToolStripMenuItem("Iniciar");
+            _trayApacheStart = new ToolStripMenuItem(Language.T("start"));
             _trayApacheStart.Click += async delegate
             {
                 await StartServerAsync(_apache, _config.ApachePort);
             };
-            _trayApacheStop = new ToolStripMenuItem("Parar");
+            _trayApacheStop = new ToolStripMenuItem(Language.T("stop"));
             _trayApacheStop.Click += async delegate
             {
                 await StopServerAsync(_apache);
             };
-            _trayApacheRestart = new ToolStripMenuItem("Reiniciar");
+            _trayApacheRestart = new ToolStripMenuItem(Language.T("restart"));
             _trayApacheRestart.Click += async delegate
             {
                 await RestartServerAsync(_apache, _config.ApachePort);
@@ -3053,17 +3233,17 @@ namespace USBWebServer
             _trayMenu.Items.Add(apacheMenu);
 
             ToolStripMenuItem mysqlMenu = new ToolStripMenuItem("MySQL");
-            _trayMysqlStart = new ToolStripMenuItem("Iniciar");
+            _trayMysqlStart = new ToolStripMenuItem(Language.T("start"));
             _trayMysqlStart.Click += async delegate
             {
                 await StartServerAsync(_mysql, _config.MysqlPort);
             };
-            _trayMysqlStop = new ToolStripMenuItem("Parar");
+            _trayMysqlStop = new ToolStripMenuItem(Language.T("stop"));
             _trayMysqlStop.Click += async delegate
             {
                 await StopServerAsync(_mysql);
             };
-            _trayMysqlRestart = new ToolStripMenuItem("Reiniciar");
+            _trayMysqlRestart = new ToolStripMenuItem(Language.T("restart"));
             _trayMysqlRestart.Click += async delegate
             {
                 await RestartServerAsync(_mysql, _config.MysqlPort);
@@ -3075,7 +3255,8 @@ namespace USBWebServer
 
             _trayMenu.Items.Add(new ToolStripSeparator());
 
-            ToolStripMenuItem exitItem = new ToolStripMenuItem("Sair");
+            ToolStripMenuItem exitItem = new ToolStripMenuItem(Language.T("exit"));
+            _trayExit = exitItem;
             // Close() passa pelo OnFormClosing, que para os servidores
             // antes de encerrar, igual ao botão X.
             exitItem.Click += delegate { Close(); };
@@ -3123,9 +3304,7 @@ namespace USBWebServer
                     _trayBalloonShown = true;
                     _trayIcon.BalloonTipTitle = "USBWebServer";
                     _trayIcon.BalloonTipText =
-                        "O USBWebServer continua rodando em segundo plano, " +
-                        "na bandeja do sistema. Clique duas vezes no ícone " +
-                        "para reabrir a janela.";
+                        Language.T("msg_tray_balloon");
                     _trayIcon.BalloonTipIcon = ToolTipIcon.Info;
                     _trayIcon.ShowBalloonTip(4000);
                 }
@@ -3176,7 +3355,7 @@ namespace USBWebServer
             if (!_apache.IsRunning)
             {
                 MessageBox.Show(
-                    "O Apache ainda não está rodando. Clique em Iniciar primeiro.",
+                    Language.T("msg_apache_not_running"),
                     "USBWebServer", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -3187,7 +3366,7 @@ namespace USBWebServer
             }
             catch (Exception ex)
             {
-                ShowError("Não consegui abrir o navegador.\n" + ex.Message);
+                ShowError(Language.T("msg_browser_failed") + ex.Message);
             }
         }
 
@@ -3217,7 +3396,7 @@ namespace USBWebServer
             }
             catch (Exception ex)
             {
-                ShowError("Não consegui abrir o navegador.\n" + ex.Message);
+                ShowError(Language.T("msg_browser_failed") + ex.Message);
             }
         }
 
@@ -3231,7 +3410,7 @@ namespace USBWebServer
             }
             catch (Exception ex)
             {
-                ShowError("Não consegui abrir a pasta raiz.\n" + ex.Message);
+                ShowError(Language.T("msg_root_failed") + ex.Message);
             }
         }
 
@@ -3277,9 +3456,7 @@ namespace USBWebServer
             if (IsPortInUse(port))
             {
                 ShowError(
-                    "A porta " + port + " já está em uso por outro programa.\n\n" +
-                    "Feche o programa que está usando essa porta ou troque a porta " +
-                    "em settings\\usbwebserver.ini e abra o lançador de novo.");
+                    string.Format(Language.T("msg_port_in_use"), port));
                 return;
             }
 
@@ -3294,10 +3471,7 @@ namespace USBWebServer
                 if (!server.IsRunning)
                 {
                     ShowError(
-                        "O servidor parou logo depois de iniciar.\n\n" +
-                        "Veja as mensagens no registro (botão \"Registro de mensagens\"). " +
-                        "Erros do Apache também ficam em apache2\\logs\\error.log " +
-                        "e os do MySQL nos arquivos .err dentro de mysql\\data.");
+                        Language.T("msg_server_stopped"));
                 }
             }
             catch (Exception ex)
@@ -3487,14 +3661,14 @@ namespace USBWebServer
         {
             UpdateStatusLabel(_apacheStatus, _apache.IsRunning);
             UpdateStatusLabel(_mysqlStatus, _mysql.IsRunning);
-            _apachePortLabel.Text = "Porta " + _config.ApachePort;
-            _mysqlPortLabel.Text = "Porta " + _config.MysqlPort;
+            _apachePortLabel.Text = Language.T("port_label") + " " + _config.ApachePort;
+            _mysqlPortLabel.Text = Language.T("port_label") + " " + _config.MysqlPort;
 
             _geralStatus.Text =
-                "Apache (porta " + _config.ApachePort + "): " +
-                (_apache.IsRunning ? "rodando" : "parado") +
-                "    •    MySQL (porta " + _config.MysqlPort + "): " +
-                (_mysql.IsRunning ? "rodando" : "parado");
+                "Apache (" + Language.T("port_label") + " " + _config.ApachePort + "): " +
+                StatusText(_apache.IsRunning) +
+                "    •    MySQL (" + Language.T("port_label") + " " + _config.MysqlPort + "): " +
+                StatusText(_mysql.IsRunning);
 
             UpdateMenuMark(_menuApacheMark, _apache.IsRunning);
             UpdateMenuMark(_menuMysqlMark, _mysql.IsRunning);
@@ -3512,9 +3686,9 @@ namespace USBWebServer
             {
                 // Tooltip curto (limite de 63 caracteres do NotifyIcon).
                 _trayIcon.Text = "USBWebServer - Apache: " +
-                    (_apache.IsRunning ? "rodando" : "parado") +
+                    StatusText(_apache.IsRunning) +
                     ", MySQL: " +
-                    (_mysql.IsRunning ? "rodando" : "parado");
+                    StatusText(_mysql.IsRunning);
                 _trayStartAll.Enabled = _startAll.Enabled;
                 _trayStopAll.Enabled = _stopAll.Enabled;
                 _trayRestartAll.Enabled = !_busy;
@@ -3539,7 +3713,7 @@ namespace USBWebServer
 
         private static void UpdateStatusLabel(Label label, bool running)
         {
-            label.Text = running ? "●  Rodando" : "●  Parado";
+            label.Text = "●  " + StatusText(running);
             label.ForeColor = running ? Success : Danger;
             label.BackColor = running
                 ? Color.FromArgb(232, 245, 233)

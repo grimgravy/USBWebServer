@@ -112,6 +112,7 @@ without changing how it works:
 | `Program.cs` | Entry point (prevents opening twice) |
 | `MainForm.cs` | The window, the buttons and the message log |
 | `LauncherConfig.cs` | Reads the ini and generates the configuration files |
+| `Language.cs` | Interface language from the `lang/*.ini` files |
 | `ServerProcess.cs` | Starts/stops Apache and MySQL safely |
 | `App.config` | Declares .NET Framework 4.8 |
 | `compilar.bat` | Builds without Visual Studio |
@@ -202,7 +203,16 @@ Detail: the first time it generates each configuration file, the launcher
 keeps a copy of the previous file with `.bak` in the name (for example
 `httpd.conf.bak`), in case some manual edit gets lost.
 
+## Languages
+
+The interface language comes from the `lang/*.ini` files next to the
+executable, the same files the original USBWebserver used. Pick a
+language on the **Settings** page: it applies right away and is saved
+in the `lang` key of `settings/usbwebserver.ini`. Portuguese is the
+default. Keys missing from a language file fall back to English.
+To add a language, copy `lang/English.ini`, rename it and translate
+the values; it shows up in the selector automatically.
+
 ## What is left for a future version
 
-- Languages using the `lang/*.ini` files (today the interface is only in pt-BR).
 - Starting the servers automatically when opened (the `slocal` option in the ini).

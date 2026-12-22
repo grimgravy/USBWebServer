@@ -43,6 +43,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="MainForm.cs" />
     <Compile Include="LauncherConfig.cs" />
+    <Compile Include="Language.cs" />
     <Compile Include="ServerProcess.cs" />
   </ItemGroup>
   <ItemGroup>
