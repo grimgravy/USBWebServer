@@ -37,9 +37,21 @@ this folder, next to `apache2`, `mysql`, `php`, `phpmyadmin`,
 
 ## App Error
 
-[Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170)
+If the program does not open, it is usually one of these two missing
+Microsoft runtimes. Install the one that matches your error:
 
-[NET Framework](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48)
+- **The launcher (`USBWebServer.exe`) does not open**, or Windows shows
+  a .NET Framework error: install
+  [.NET Framework 4.8](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48).
+  The launcher is built with it.
+- **Apache, MySQL or PHP fails to start** with a missing DLL message
+  (for example `VCRUNTIME140.dll` or `MSVCP140.dll` not found, or error
+  `0xc000007b`): install the
+  [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170),
+  x64 version (and the x86 version too if the error remains). Apache,
+  PHP and MySQL are built with it.
+
+After installing, restart USBWebServer and try again.
 ## Database Access
 
 1. Login: root
