@@ -171,6 +171,81 @@ namespace USBWebServer
             return 1252;
         }
 
+        // Built-in English text, used when a language file is
+        // missing a key (mirrors lang/English.ini).
+        private static readonly Dictionary<string, string> English =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "general", "General" },
+            { "settings", "Settings" },
+            { "about", "About" },
+            { "starting", "Starting..." },
+            { "logfiles", "Log files" },
+            { "language", "Language" },
+            { "browser_at_startup", "Open browser at startup" },
+            { "hide_at_startup", "Hide USBWebserver at startup" },
+            { "root_dir", "Root dir" },
+            { "port_apache", "Port apache" },
+            { "port_mysql", "Port MySQL" },
+            { "save", "Save" },
+            { "exit", "Close" },
+            { "about_text", "" },
+            { "start_all", "Start all" },
+            { "stop_all", "Stop all" },
+            { "restart_all", "Restart all" },
+            { "start", "Start" },
+            { "stop", "Stop" },
+            { "restart", "Restart" },
+            { "open", "Open" },
+            { "status_running", "Running" },
+            { "status_stopped", "Stopped" },
+            { "port_label", "Port" },
+            { "browse", "Browse..." },
+            { "github_project", "Project on GitHub" },
+            { "login_info", "MySQL / phpMyAdmin login:  user root  •  password usbw" },
+            { "apache_note", "Apache errors are in apache2\\logs\\error.log." },
+            { "mysql_note", "Login: user root  •  password usbw\nMySQL errors are in the .err files in mysql\\data." },
+            { "config_note", "Changes are saved to settings\\usbwebserver.ini and\napply the next time the servers start." },
+            { "slogan", "Your portable web server, ready in seconds" },
+            { "about_info",
+                "Portable web server for Windows, with Apache, PHP, " +
+                "MySQL and phpMyAdmin. Just unzip it anywhere " +
+                "(or on a USB drive), open it and use it.\n\n" +
+                "Components: Apache 2.4.65  •  PHP 8.4.12  •  " +
+                "MySQL 8.0.41  •  phpMyAdmin 5.2.3\n" +
+                "MySQL / phpMyAdmin login: user root, password usbw.\n\n" +
+                "Based on the original USBWebserver project " +
+                "(www.UsbWebserver.net), with updated components " +
+                "and this new, open-source launcher." },
+            { "choose_root", "Choose the website root folder" },
+            { "msg_apache_not_running", "Apache is not running yet. Click Start first." },
+            { "msg_browser_failed", "Could not open the browser.\n" },
+            { "msg_root_failed", "Could not open the root folder.\n" },
+            { "msg_port_in_use",
+                "Port {0} is already in use by another program.\n\n" +
+                "Close the program using that port, or change the port " +
+                "in settings\\usbwebserver.ini and open the launcher again." },
+            { "msg_server_stopped",
+                "The server stopped right after starting.\n\n" +
+                "See the messages in the log. " +
+                "Apache errors are also in apache2\\logs\\error.log " +
+                "and MySQL errors in the .err files inside mysql\\data." },
+            { "msg_tray_balloon",
+                "USBWebServer keeps running in the background, " +
+                "in the system tray. Double-click the icon " +
+                "to reopen the window." },
+            { "msg_root_empty", "Enter the root folder." },
+            { "msg_root_missing", "The root folder does not exist:\n{0}\n\nSave anyway?" },
+            { "msg_ports_equal", "The Apache and MySQL ports cannot be the same." },
+            { "msg_save_failed", "Could not save the settings.\n" },
+            { "msg_saved_running",
+                "Settings saved to the ini. Since a server is running, " +
+                "close and reopen the launcher for the new values to apply." },
+            { "msg_saved",
+                "Settings saved. They apply the next time " +
+                "the servers start." }
+        };
+
         private static readonly Dictionary<string, string> Portuguese =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
