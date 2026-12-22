@@ -4,8 +4,6 @@
 
 The most lightweight local portable web server with Apache, PHP, MySQL and phpMyAdmin for Windows on the web. Just unzip it anywhere (including a USB flash drive), run it and start using it.
 
-Please note that this is not my project. It comes from the original website linked in the description; I just updated it.
-
 ## New launcher (source code in `launcher/`)
 
 The original executable (`usbwebserver.exe`) came from a third party and its
