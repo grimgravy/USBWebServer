@@ -1,0 +1,136 @@
+name: Build USBWebServer
+
+# Compila o launcher no Windows e gera o pacote portátil em .zip.
+# Execução manual: aba Actions > Build USBWebServer > Run workflow.
+# Release: crie e envie uma tag no formato v* (ex.: v8.6.5).
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-usbwebserver-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Compilar e empacotar (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Baixar o código-fonte
+        uses: actions/checkout@v4
+
+      - name: Configurar o MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Compilar o launcher (Release)
+        shell: pwsh
+        run: |
+          msbuild launcher\USBWebServer.csproj `
+            /nologo `
+            /verbosity:minimal `
+            /p:Configuration=Release `
+            /p:Platform=AnyCPU
+          if ($LASTEXITCODE -ne 0) { throw "MSBuild falhou com código $LASTEXITCODE." }
+
+      - name: Verificar o executável gerado
+        shell: pwsh
+        run: |
+          # O projeto define OutputPath como a raiz do repositório (..\)
+          # nas configurações Debug/Release; confira também a pasta bin.
+          $candidates = @(
+            "USBWebServer.exe",
+            "launcher\bin\Release\USBWebServer.exe"
+          )
+          $exe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) {
+            throw "USBWebServer.exe não foi encontrado após a compilação."
+          }
+          if ($exe -ne "USBWebServer.exe") {
+            Copy-Item $exe "USBWebServer.exe" -Force
+          }
+          Get-Item "USBWebServer.exe" | Format-List Name, Length, LastWriteTime
+
+      - name: Definir o nome do pacote
+        id: package
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $version = "${{ github.ref_name }}"
+          } else {
+            $shortSha = "${{ github.sha }}".Substring(0, 7)
+            $version = "manual-${{ github.run_number }}-$shortSha"
+          }
+          $zipName = "USBWebServer-$version.zip"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "zip_name=$zipName" >> $env:GITHUB_OUTPUT
+          Write-Host "Pacote: $zipName"
+
+      - name: Montar o pacote portátil
+        shell: pwsh
+        run: |
+          $stage = "dist\USBWebServer"
+          if (Test-Path "dist") { Remove-Item "dist" -Recurse -Force }
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+
+          $items = @(
+            "USBWebServer.exe",
+            "apache2",
+            "mysql",
+            "php",
+            "phpmyadmin",
+            "settings",
+            "root",
+            "lang",
+            "README.md", "LICENSE"
+          )
+          foreach ($item in $items) {
+            if (-not (Test-Path $item)) {
+              throw "Item obrigatório do pacote não encontrado: $item"
+            }
+            Copy-Item $item -Destination $stage -Recurse -Force
+          }
+
+          # Não distribua artefatos de compilação nem arquivos temporários.
+          Get-ChildItem $stage -Recurse -Force -Include "*.pdb", "*.log", "*.tmp" |
+            Remove-Item -Force -ErrorAction SilentlyContinue
+
+          Write-Host "Conteúdo do pacote:"
+          Get-ChildItem $stage | Select-Object Name
+
+      - name: Gerar o arquivo .zip e o checksum SHA-256
+        shell: pwsh
+        run: |
+          $zipName = "${{ steps.package.outputs.zip_name }}"
+          Compress-Archive -Path "dist\USBWebServer" -DestinationPath $zipName -Force
+          $hash = (Get-FileHash $zipName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zipName" | Set-Content "$zipName.sha256" -Encoding ascii
+          Get-Item $zipName, "$zipName.sha256" | Format-Table Name, Length
+          Get-Content "$zipName.sha256"
+
+      - name: Publicar o artefato da execução
+        uses: actions/upload-artifact@v4
+        with:
+          name: USBWebServer-${{ steps.package.outputs.version }}
+          path: |
+            ${{ steps.package.outputs.zip_name }}
+            ${{ steps.package.outputs.zip_name }}.sha256
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publicar a release (somente em tags)
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: USBWebServer ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            ${{ steps.package.outputs.zip_name }}
+            ${{ steps.package.outputs.zip_name }}.sha256
