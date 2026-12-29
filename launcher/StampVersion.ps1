@@ -10,7 +10,7 @@
 #   1. -Version, when given (GitHub Actions passes the release
 #      tag version, e.g. 1.0.1). The tag is the truth.
 #   2. The newest version tag reachable from HEAD in the local
-#      Git clone (git describe), e.g. v1.0.0 -> 1.0.0. Run
+#      Git clone (git describe), e.g. v8.6.5 -> 8.6.5. Run
 #      "git fetch --tags" if a fresh release tag is missing.
 #   3. -FallbackVersion, when there is no Git clone or no tag
 #      (for example building from a downloaded ZIP). The
@@ -23,7 +23,7 @@
 # back to -FallbackVersion.
 param(
     [string]$Version = "",
-    [string]$FallbackVersion = "1.0.0",
+    [string]$FallbackVersion = "8.6.5",
     [Parameter(Mandatory = $true)][string]$ProjectDir,
     [Parameter(Mandatory = $true)][string]$OutputFile
 )

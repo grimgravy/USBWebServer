@@ -21,14 +21,6 @@ It plays the same role as the original:
   the system tray). They are saved in the `local` and `hide` keys of the
   `[algemeen]` section of `settings/usbwebserver.ini`, just like the
   original.
-- On startup it silently checks the latest GitHub Release of
-  `grimgravy/USBWebServer` and, only when a newer version exists,
-  asks whether to open the download page. Offline, with no Release
-  yet, or with GitHub down, it says nothing. The running version is
-  shown in the window title; it is stamped at build time from the
-  newest Git version tag (local builds included), from the release
-  tag in GitHub Actions, or from the fallback version in the project
-  file when building from a downloaded ZIP.
 - Minimizing sends the window to the system tray (background),
   with the servers continuing to run.
 - When the window is closed (X button), it stops both servers before exiting.
@@ -44,7 +36,8 @@ without changing how it works:
   white at the top and the computer case icon next to it.
 - White central area. On the **Geral** (General) page, navy blue buttons
   stacked on the left — **Root dir** (opens the `root` folder in
-  Explorer), **Localhost** and **PHPMyAdmin** —, an image of a server with a globe next to the buttons
+  Explorer), **Localhost** and **PHPMyAdmin** —, an image of a server
+  with a globe next to the buttons
   (`servidor.png`, embedded in the executable),
   server status/ports and **Iniciar tudo** (Start all) /
   **Parar tudo** (Stop all) buttons at the bottom.
@@ -120,8 +113,8 @@ without changing how it works:
 | `LauncherConfig.cs` | Reads the ini and generates the configuration files |
 | `Language.cs` | Interface language from the `lang/*.ini` files |
 | `ServerProcess.cs` | Starts/stops Apache and MySQL safely |
-| `UpdateChecker.cs` | Silent update check against the latest GitHub Release |
-| `StampVersion.ps1` | Stamps the program version at build time (Git tag / release tag / fallback) |
+| `UpdateChecker.cs` | Checks the latest GitHub Release for a newer version |
+| `StampVersion.ps1` | Stamps the program version at build time |
 | `App.config` | Declares .NET Framework 4.8 |
 | `compilar.bat` | Builds without Visual Studio |
 | `usbwebserver.ico` | Computer case icon used by the executable and the window |
@@ -220,6 +213,35 @@ in the `lang` key of `settings/usbwebserver.ini`. Portuguese is the
 default. Keys missing from a language file fall back to English.
 To add a language, copy `lang/English.ini`, rename it and translate
 the values; it shows up in the selector automatically.
+
+## Update check and program version
+
+On startup the launcher silently checks the latest GitHub Release
+of `grimgravy/USBWebServer`. When that release is newer than the
+running version, it offers to open the download page (the release
+zip). With the window hidden in the tray, a clickable balloon
+appears instead, and the full prompt shows when the window is
+reopened. Offline, or with no release published yet, nothing is
+shown. The **About** page also has a **Check for updates** link
+that always reports the result.
+
+The running version is shown in the window title and on the
+**About** page. It is stamped at build time by
+`StampVersion.ps1`, the same way in Visual Studio, in
+`compilar.bat` and in GitHub Actions:
+
+1. The release tag version, when GitHub Actions builds a tag
+   (tag `v8.6.6` stamps `8.6.6`; the tag must be only the
+   version, with no name in it).
+2. The newest version tag in the local Git clone
+   (`git describe`), so compiling after `git pull` already
+   carries the current version and does not warn about being
+   outdated.
+3. The fallback version in `USBWebServer.csproj`
+   (`USBWebServerFallbackVersion`, currently `8.6.5`) when
+   building without Git/tags, for example from a downloaded ZIP.
+   It is also the floor for the Git version. Bump it when a new
+   release is published.
 
 ## What is left for a future version
 

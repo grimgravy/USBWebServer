@@ -71,6 +71,12 @@ namespace USBWebServer
         private Label _configNote;
         private Label _aboutSlogan;
         private Label _aboutInfo;
+        private LinkLabel _checkUpdatesLink;
+
+        // Atualização encontrada na abertura, aguardando a janela
+        // aparecer para mostrar o aviso (ver HandleUpdateFound).
+        private UpdateChecker.UpdateInfo _pendingUpdate;
+        private bool _updatePromptShown;
 
         private NotifyIcon _trayIcon;
         private ContextMenuStrip _trayMenu;
@@ -117,23 +123,10 @@ namespace USBWebServer
             Log("USBWebServer pronto. Pasta: " + _config.BaseDir);
             Log("Portas lidas de settings\\usbwebserver.ini: Apache " +
                 _config.ApachePort + ", MySQL " + _config.MysqlPort + ".");
-            CheckForUpdateInBackground();
-        }
 
-        // Verificação de atualização em segundo plano: silenciosa
-        // sem internet/sem Release, e o aviso só aparece com a
-        // janela visível e sem operação de servidor em andamento
-        // (não acorda quem abriu oculto na bandeja).
-        private async void CheckForUpdateInBackground()
-        {
-            UpdateChecker.UpdateInfo update =
-                await UpdateChecker.CheckForUpdateAsync();
-            if (update == null)
-                return;
-            while (!IsDisposed && (!Visible || _busy))
-                await Task.Delay(1000);
-            if (!IsDisposed)
-                UpdateChecker.ShowUpdatePrompt(update);
+            // Verificação de atualização em segundo plano: se houver
+            // versão nova, avisa; qualquer falha fica em silêncio.
+            CheckForUpdatesOnStartupAsync();
         }
 
         // Cria (ou recria, depois de salvar configurações) os objetos que
@@ -2964,7 +2957,7 @@ namespace USBWebServer
 
             Label title = new Label
             {
-                Text = "USBWebServer",
+                Text = "USBWebServer v" + UpdateChecker.CurrentVersion,
                 Font = new Font("Segoe UI", 18f, FontStyle.Bold),
                 ForeColor = DarkText,
                 AutoSize = true,
@@ -3008,6 +3001,21 @@ namespace USBWebServer
                 OpenExternal("https://github.com/grimgravy/USBWebServer");
             };
             page.Controls.Add(github);
+
+            LinkLabel checkUpdates = new LinkLabel
+            {
+                Text = Language.T("check_updates"),
+                AutoSize = true,
+                Location = new Point(300, 304),
+                Font = new Font("Segoe UI", 10.5f),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
+            };
+            _checkUpdatesLink = checkUpdates;
+            checkUpdates.LinkClicked += delegate
+            {
+                CheckForUpdatesManuallyAsync();
+            };
+            page.Controls.Add(checkUpdates);
 
             return page;
         }
@@ -3160,6 +3168,8 @@ namespace USBWebServer
                 _aboutSlogan.Text = Language.T("slogan");
             if (_aboutInfo != null)
                 _aboutInfo.Text = AboutInfoText();
+            if (_checkUpdatesLink != null)
+                _checkUpdatesLink.Text = Language.T("check_updates");
             if (_trayOpen != null)
                 _trayOpen.Text = Language.T("open");
             if (_trayStartAll != null)
@@ -3274,6 +3284,11 @@ namespace USBWebServer
                 Visible = true
             };
             _trayIcon.DoubleClick += delegate { RestoreFromTray(); };
+            _trayIcon.BalloonTipClicked += delegate
+            {
+                if (_pendingUpdate != null)
+                    OpenExternal(_pendingUpdate.DownloadUrl);
+            };
         }
 
         // Com "Ocultar USBWebserver ao iniciar" ligado, a janela não
@@ -3322,6 +3337,11 @@ namespace USBWebServer
             WindowState = FormWindowState.Normal;
             Activate();
             BringToFront();
+
+            // Atualização encontrada com a janela escondida na
+            // bandeja: o aviso aparece agora que ela abriu.
+            if (_pendingUpdate != null && !_updatePromptShown)
+                ShowUpdatePrompt(_pendingUpdate);
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
@@ -3402,6 +3422,103 @@ namespace USBWebServer
             {
                 ShowError(Language.T("msg_browser_failed") + ex.Message);
             }
+        }
+
+        // ---------------- Atualização ----------------
+
+        // Na abertura, em segundo plano e em silêncio: só aparece
+        // alguma coisa se houver versão nova na Release do GitHub.
+        private async void CheckForUpdatesOnStartupAsync()
+        {
+            UpdateChecker.CheckResult result =
+                await UpdateChecker.CheckAsync();
+            if (IsDisposed ||
+                result.Status != UpdateChecker.CheckStatus.UpdateAvailable)
+                return;
+            HandleUpdateFound(result.Update);
+        }
+
+        // Link "Verificar atualizações" da página Sobre: aqui o
+        // resultado sempre aparece, mesmo atualizado ou sem rede.
+        private async void CheckForUpdatesManuallyAsync()
+        {
+            if (_checkUpdatesLink != null)
+            {
+                _checkUpdatesLink.Enabled = false;
+                _checkUpdatesLink.Text = Language.T("checking_updates");
+            }
+            try
+            {
+                UpdateChecker.CheckResult result =
+                    await UpdateChecker.CheckAsync();
+                if (IsDisposed)
+                    return;
+                if (result.Status ==
+                    UpdateChecker.CheckStatus.UpdateAvailable)
+                {
+                    HandleUpdateFound(result.Update);
+                }
+                else if (result.Status ==
+                    UpdateChecker.CheckStatus.UpToDate)
+                {
+                    MessageBox.Show(
+                        string.Format(Language.T("msg_update_none"),
+                            UpdateChecker.CurrentVersion),
+                        "USBWebServer", MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                }
+                else
+                {
+                    MessageBox.Show(Language.T("msg_update_failed"),
+                        "USBWebServer", MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                }
+            }
+            finally
+            {
+                if (!IsDisposed && _checkUpdatesLink != null)
+                {
+                    _checkUpdatesLink.Enabled = true;
+                    _checkUpdatesLink.Text = Language.T("check_updates");
+                }
+            }
+        }
+
+        private void HandleUpdateFound(UpdateChecker.UpdateInfo update)
+        {
+            _pendingUpdate = update;
+            Log("Atualização disponível: USBWebServer v" +
+                update.LatestVersion + " (você está na v" +
+                UpdateChecker.CurrentVersion + ").");
+
+            if (Visible && WindowState != FormWindowState.Minimized)
+            {
+                ShowUpdatePrompt(update);
+            }
+            else if (_trayIcon != null)
+            {
+                // Janela escondida na bandeja (iniciar oculto ou
+                // minimizada): balão clicável em vez de janela
+                // pulando na tela. O aviso completo aparece quando
+                // a janela for reaberta.
+                _trayIcon.BalloonTipTitle = "USBWebServer";
+                _trayIcon.BalloonTipText = string.Format(
+                    Language.T("msg_update_balloon"), update.LatestVersion);
+                _trayIcon.BalloonTipIcon = ToolTipIcon.Info;
+                _trayIcon.ShowBalloonTip(8000);
+            }
+        }
+
+        private void ShowUpdatePrompt(UpdateChecker.UpdateInfo update)
+        {
+            _updatePromptShown = true;
+            DialogResult answer = MessageBox.Show(
+                string.Format(Language.T("msg_update_available"),
+                    update.LatestVersion, UpdateChecker.CurrentVersion),
+                "USBWebServer", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Information);
+            if (answer == DialogResult.Yes)
+                OpenExternal(update.DownloadUrl);
         }
 
         private void OpenRootDir()
