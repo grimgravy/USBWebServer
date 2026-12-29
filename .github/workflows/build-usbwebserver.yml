@@ -2,10 +2,19 @@ name: Build USBWebServer
 
 # Compila o launcher no Windows e gera o pacote portátil em .zip.
 # Execução manual: aba Actions > Build USBWebServer > Run workflow.
-# Release: crie e envie uma tag no formato v* (ex.: v1.0.0).
+#   - Campo "tag" vazio: gera só o artefato para baixar.
+#   - Campo "tag" preenchido (ex.: v1.0.0): cria a tag e a Release
+#     com o .zip anexado, igual ao WowheadParser.
+# Também funciona enviando uma tag v* pelo Git (ex.: v1.0.0).
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag da release (ex.: v1.0.0). Deixe vazio para gerar só o artefato."
+        type: string
+        required: false
+        default: ""
   push:
     tags:
       - "v*"
@@ -30,6 +39,46 @@ jobs:
           # (tag da release, ou a mais nova numa execução manual).
           fetch-tags: true
 
+      - name: Definir a tag da release
+        id: release
+        shell: pwsh
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          # A tag pode vir de duas formas: enviada pelo Git
+          # (push de tag v*) ou digitada no campo "tag" do
+          # Run workflow. Vazia = execução manual só com artefato.
+          $tag = ""
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}"
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG)) {
+            $tag = $env:INPUT_TAG.Trim()
+          }
+          if ($tag) {
+            if ($tag -notmatch '^v\d+\.\d+\.\d+$') {
+              throw "Tag '$tag' inválida: use só a versão, por exemplo v1.0.0 (sem nome e sem espaços)."
+            }
+            if ("${{ github.ref_type }}" -ne "tag") {
+              # Tag digitada no Run workflow: ela ainda não pode
+              # existir, senão a Release sairia com código de
+              # outro commit. Escolha a próxima versão.
+              $existing = git tag --list $tag
+              if ($existing) {
+                throw "A tag '$tag' já existe. Use a próxima versão, por exemplo v1.0.1."
+              }
+            }
+            $version = $tag -replace '^v', ''
+            "is_release=true" >> $env:GITHUB_OUTPUT
+            "tag=$tag" >> $env:GITHUB_OUTPUT
+            "version=$version" >> $env:GITHUB_OUTPUT
+            Write-Host "Release: $tag (versão $version)"
+          } else {
+            "is_release=false" >> $env:GITHUB_OUTPUT
+            "tag=" >> $env:GITHUB_OUTPUT
+            "version=" >> $env:GITHUB_OUTPUT
+            Write-Host "Sem tag: execução manual, só o artefato."
+          }
+
       - name: Configurar o MSBuild
         uses: microsoft/setup-msbuild@v2
 
@@ -40,11 +89,8 @@ jobs:
           # (v1.0.1 -> 1.0.1), para a verificação de atualização
           # comparar certo. A tag precisa ser só a versão.
           $versionArg = @()
-          if ("${{ github.ref_type }}" -eq "tag") {
-            $tagVersion = "${{ github.ref_name }}" -replace '^v', ''
-            if ($tagVersion -notmatch '^\d+\.\d+\.\d+$') {
-              throw "Tag '${{ github.ref_name }}' inválida: use só a versão, por exemplo v1.0.1."
-            }
+          if ("${{ steps.release.outputs.is_release }}" -eq "true") {
+            $tagVersion = "${{ steps.release.outputs.version }}"
             $versionArg = @("/p:USBWebServerVersion=$tagVersion")
           }
           msbuild launcher\USBWebServer.csproj `
@@ -74,8 +120,8 @@ jobs:
           Get-Item "USBWebServer.exe" | Format-List Name, Length, LastWriteTime
           $productVersion = (Get-Item "USBWebServer.exe").VersionInfo.ProductVersion
           Write-Host "Versão carimbada no programa: $productVersion"
-          if ("${{ github.ref_type }}" -eq "tag") {
-            $expected = "${{ github.ref_name }}" -replace '^v', ''
+          if ("${{ steps.release.outputs.is_release }}" -eq "true") {
+            $expected = "${{ steps.release.outputs.version }}"
             if ($productVersion -ne $expected) {
               throw "Versão do programa ($productVersion) diferente da tag ($expected)."
             }
@@ -85,8 +131,8 @@ jobs:
         id: package
         shell: pwsh
         run: |
-          if ("${{ github.ref_type }}" -eq "tag") {
-            $version = "${{ github.ref_name }}"
+          if ("${{ steps.release.outputs.is_release }}" -eq "true") {
+            $version = "${{ steps.release.outputs.tag }}"
           } else {
             $shortSha = "${{ github.sha }}".Substring(0, 7)
             $version = "manual-${{ github.run_number }}-$shortSha"
@@ -148,11 +194,15 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publicar a release (somente em tags)
-        if: github.ref_type == 'tag'
+      - name: Publicar a release (tag enviada ou digitada)
+        if: steps.release.outputs.is_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          name: USBWebServer ${{ github.ref_name }}
+          # tag_name cria a tag neste commit quando ela foi
+          # digitada no Run workflow e ainda não existe.
+          tag_name: ${{ steps.release.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: USBWebServer ${{ steps.release.outputs.tag }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
