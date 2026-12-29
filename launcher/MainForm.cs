@@ -58,7 +58,6 @@ namespace USBWebServer
         // Controles com texto traduzido (ver ApplyLanguage)
         private Button _logToggle;
         private Button _rootDirButton;
-        private Button _githubButton;
         private Label _loginInfo;
         private Label _apacheNote;
         private Label _mysqlNote;
@@ -118,6 +117,23 @@ namespace USBWebServer
             Log("USBWebServer pronto. Pasta: " + _config.BaseDir);
             Log("Portas lidas de settings\\usbwebserver.ini: Apache " +
                 _config.ApachePort + ", MySQL " + _config.MysqlPort + ".");
+            CheckForUpdateInBackground();
+        }
+
+        // Verificação de atualização em segundo plano: silenciosa
+        // sem internet/sem Release, e o aviso só aparece com a
+        // janela visível e sem operação de servidor em andamento
+        // (não acorda quem abriu oculto na bandeja).
+        private async void CheckForUpdateInBackground()
+        {
+            UpdateChecker.UpdateInfo update =
+                await UpdateChecker.CheckForUpdateAsync();
+            if (update == null)
+                return;
+            while (!IsDisposed && (!Visible || _busy))
+                await Task.Delay(1000);
+            if (!IsDisposed)
+                UpdateChecker.ShowUpdatePrompt(update);
         }
 
         // Cria (ou recria, depois de salvar configurações) os objetos que
@@ -164,7 +180,7 @@ namespace USBWebServer
 
         private void BuildInterface()
         {
-            Text = "USBWebServer";
+            Text = "USBWebServer v" + UpdateChecker.CurrentVersion;
             ClientSize = new Size(720, 440);
             MinimumSize = new Size(720, 460);
             StartPosition = FormStartPosition.CenterScreen;
@@ -429,16 +445,6 @@ namespace USBWebServer
             Button phpMyAdmin = MakeNavyButton("PHPMyAdmin", 24, 124);
             phpMyAdmin.Click += delegate { OpenBrowser(LocalUrl("/phpmyadmin/")); };
             page.Controls.Add(phpMyAdmin);
-
-            // No original o quarto botão levava ao site do projeto; aqui
-            // ele leva ao repositório do Alan, que é o projeto dele.
-            Button github = MakeNavyButton(Language.T("github_project"), 24, 172);
-            _githubButton = github;
-            github.Click += delegate
-            {
-                OpenExternal("https://github.com/grimgravy/USBWebServer");
-            };
-            page.Controls.Add(github);
 
             // Imagem do servidor com globo, ao lado dos botões, embutida
             // no executável (servidor.png). Se o recurso não for
@@ -3108,8 +3114,6 @@ namespace USBWebServer
                 _logToggle.Text = Language.T("logfiles");
             if (_rootDirButton != null)
                 _rootDirButton.Text = Language.T("root_dir");
-            if (_githubButton != null)
-                _githubButton.Text = Language.T("github_project");
             if (_loginInfo != null)
                 _loginInfo.Text = Language.T("login_info");
             if (_startAll != null)

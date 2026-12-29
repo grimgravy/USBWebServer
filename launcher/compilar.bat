@@ -22,12 +22,25 @@ if exist servidor.png set IMAGEM=/resource:servidor.png,USBWebServer.servidor.pn
 if exist apache.png set IMAGEM=%IMAGEM% /resource:apache.png,USBWebServer.apache.png
 if exist mysql.png set IMAGEM=%IMAGEM% /resource:mysql.png,USBWebServer.mysql.png
 
+rem Carimba a versao (tag do Git ou reserva 1.0.0), igual ao
+rem Visual Studio e ao GitHub Actions. Sem PowerShell, gera a
+rem reserva direto para a compilacao nao quebrar.
+if not exist obj mkdir obj
+powershell -NoProfile -ExecutionPolicy Bypass -File StampVersion.ps1 -FallbackVersion 1.0.0 -ProjectDir "%CD%" -OutputFile "%CD%\obj\USBWebServerVersionInfo.cs"
+if exist obj\USBWebServerVersionInfo.cs goto versao_ok
+> obj\USBWebServerVersionInfo.cs echo using System.Reflection;
+>> obj\USBWebServerVersionInfo.cs echo [assembly: AssemblyVersion("1.0.0.0")]
+>> obj\USBWebServerVersionInfo.cs echo [assembly: AssemblyFileVersion("1.0.0.0")]
+>> obj\USBWebServerVersionInfo.cs echo [assembly: AssemblyInformationalVersion("1.0.0")]
+:versao_ok
+
 "%CSC%" /nologo /target:winexe /out:..\USBWebServer.exe %ICONE% %IMAGEM% ^
   /reference:System.dll ^
   /reference:System.Core.dll ^
   /reference:System.Drawing.dll ^
+  /reference:System.Net.Http.dll ^
   /reference:System.Windows.Forms.dll ^
-  Program.cs MainForm.cs LauncherConfig.cs Language.cs ServerProcess.cs
+  Program.cs MainForm.cs LauncherConfig.cs Language.cs ServerProcess.cs UpdateChecker.cs obj\USBWebServerVersionInfo.cs
 
 if errorlevel 1 (
   echo.

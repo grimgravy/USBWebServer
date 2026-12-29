@@ -21,6 +21,14 @@ It plays the same role as the original:
   the system tray). They are saved in the `local` and `hide` keys of the
   `[algemeen]` section of `settings/usbwebserver.ini`, just like the
   original.
+- On startup it silently checks the latest GitHub Release of
+  `grimgravy/USBWebServer` and, only when a newer version exists,
+  asks whether to open the download page. Offline, with no Release
+  yet, or with GitHub down, it says nothing. The running version is
+  shown in the window title; it is stamped at build time from the
+  newest Git version tag (local builds included), from the release
+  tag in GitHub Actions, or from the fallback version in the project
+  file when building from a downloaded ZIP.
 - Minimizing sends the window to the system tray (background),
   with the servers continuing to run.
 - When the window is closed (X button), it stops both servers before exiting.
@@ -36,9 +44,7 @@ without changing how it works:
   white at the top and the computer case icon next to it.
 - White central area. On the **Geral** (General) page, navy blue buttons
   stacked on the left — **Root dir** (opens the `root` folder in
-  Explorer), **Localhost**, **PHPMyAdmin** and **GitHub do projeto**
-  (in the original, the fourth button led to the website; here it leads to the
-  repository) —, an image of a server with a globe next to the buttons
+  Explorer), **Localhost** and **PHPMyAdmin** —, an image of a server with a globe next to the buttons
   (`servidor.png`, embedded in the executable),
   server status/ports and **Iniciar tudo** (Start all) /
   **Parar tudo** (Stop all) buttons at the bottom.
@@ -114,6 +120,8 @@ without changing how it works:
 | `LauncherConfig.cs` | Reads the ini and generates the configuration files |
 | `Language.cs` | Interface language from the `lang/*.ini` files |
 | `ServerProcess.cs` | Starts/stops Apache and MySQL safely |
+| `UpdateChecker.cs` | Silent update check against the latest GitHub Release |
+| `StampVersion.ps1` | Stamps the program version at build time (Git tag / release tag / fallback) |
 | `App.config` | Declares .NET Framework 4.8 |
 | `compilar.bat` | Builds without Visual Studio |
 | `usbwebserver.ico` | Computer case icon used by the executable and the window |

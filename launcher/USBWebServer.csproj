@@ -13,6 +13,11 @@
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <Deterministic>true</Deterministic>
     <ApplicationIcon Condition="Exists('usbwebserver.ico')">usbwebserver.ico</ApplicationIcon>
+    <!-- Version stamped when building without a Git tag (ZIP
+         download) and floor for the Git-tag version. Keep this
+         at the current release version. GitHub Actions passes
+         /p:USBWebServerVersion=<tag version> instead. -->
+    <USBWebServerFallbackVersion>1.0.0</USBWebServerFallbackVersion>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>
@@ -37,6 +42,7 @@
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Net.Http" />
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
@@ -45,9 +51,11 @@
     <Compile Include="LauncherConfig.cs" />
     <Compile Include="Language.cs" />
     <Compile Include="ServerProcess.cs" />
+    <Compile Include="UpdateChecker.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
+    <None Include="StampVersion.ps1" />
     <Content Include="usbwebserver.ico" Condition="Exists('usbwebserver.ico')" />
     <None Include="usbwebserver-icon.png" Condition="Exists('usbwebserver-icon.png')" />
     <None Include="gerar-icone.py" />
@@ -58,4 +66,17 @@
     <EmbeddedResource Include="mysql.png" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!-- Stamp the program version on every build, including a
+       local Visual Studio build: StampVersion.ps1 generates
+       the assembly version attributes from the newest Git
+       version tag (or $(USBWebServerFallbackVersion) without
+       Git/tags; GitHub Actions passes the release tag version
+       as /p:USBWebServerVersion). The generated file lives in
+       obj, so the Git tree stays untouched. -->
+  <Target Name="StampUSBWebServerVersion" BeforeTargets="CoreCompile">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\StampVersion.ps1&quot; -Version &quot;$(USBWebServerVersion)&quot; -FallbackVersion &quot;$(USBWebServerFallbackVersion)&quot; -ProjectDir &quot;$(MSBuildProjectDirectory)&quot; -OutputFile &quot;$(MSBuildProjectDirectory)\$(IntermediateOutputPath)USBWebServerVersionInfo.cs&quot;" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)USBWebServerVersionInfo.cs" />
+    </ItemGroup>
+  </Target>
 </Project>
