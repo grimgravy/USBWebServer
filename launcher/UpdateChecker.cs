@@ -1,21 +1,21 @@
 using System;
-using System.Diagnostics;
+using System.IO;
 using System.Net;
-using System.Net.Http;
 using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using System.Windows.Forms;
 
 namespace USBWebServer
 {
     // Checks the latest GitHub Release of grimgravy/USBWebServer
-    // and, when it is newer than the running launcher, offers to
-    // open the download page. Every failure (offline, no release
-    // yet, GitHub down) is silent: an update check must never get
-    // in the way of starting Apache/MySQL. No JSON library is
-    // needed; the few fields used are read with regular
-    // expressions, keeping the launcher dependency-free.
+    // and reports whether it is newer than the running launcher.
+    // HttpWebRequest (System.Net, in System.dll) is used instead
+    // of HttpClient so neither the Visual Studio project nor
+    // compilar.bat needs a System.Net.Http reference. No JSON
+    // library is needed either; the few fields used are read
+    // with regular expressions, keeping the launcher
+    // dependency-free.
     internal static class UpdateChecker
     {
         private const string LatestReleaseApiUrl =
@@ -23,10 +23,34 @@ namespace USBWebServer
         private const string ReleasesPageUrl =
             "https://github.com/grimgravy/USBWebServer/releases";
 
+        internal enum CheckStatus
+        {
+            UpdateAvailable,
+            UpToDate,
+            Failed
+        }
+
         internal sealed class UpdateInfo
         {
             public Version LatestVersion;
             public string DownloadUrl;
+        }
+
+        internal sealed class CheckResult
+        {
+            public CheckStatus Status;
+            public UpdateInfo Update;
+
+            public CheckResult(CheckStatus status)
+                : this(status, null)
+            {
+            }
+
+            public CheckResult(CheckStatus status, UpdateInfo update)
+            {
+                Status = status;
+                Update = update;
+            }
         }
 
         public static Version CurrentVersion
@@ -48,7 +72,7 @@ namespace USBWebServer
                     return new Version(nameVersion.Major,
                         nameVersion.Minor, Math.Max(nameVersion.Build, 0));
                 }
-                return new Version(1, 0, 0);
+                return new Version(8, 6, 5);
             }
         }
 
@@ -75,7 +99,14 @@ namespace USBWebServer
             return true;
         }
 
-        public static async Task<UpdateInfo> CheckForUpdateAsync()
+        public static Task<CheckResult> CheckAsync()
+        {
+            // HttpWebRequest.GetResponse blocks, so run it off the
+            // UI thread; the caller awaits the result.
+            return Task.Run((Func<CheckResult>)Check);
+        }
+
+        private static CheckResult Check()
         {
             try
             {
@@ -83,73 +114,58 @@ namespace USBWebServer
                     SecurityProtocolType.Tls12 |
                     SecurityProtocolType.Tls11 |
                     SecurityProtocolType.Tls;
-                using (HttpClient client = new HttpClient())
+
+                HttpWebRequest request =
+                    (HttpWebRequest)WebRequest.Create(LatestReleaseApiUrl);
+                request.Method = "GET";
+                request.Timeout = 10000;
+                request.ReadWriteTimeout = 10000;
+                request.UserAgent = "USBWebServer/" + CurrentVersion;
+                request.Accept = "application/vnd.github+json";
+                request.AutomaticDecompression =
+                    DecompressionMethods.GZip | DecompressionMethods.Deflate;
+
+                string json;
+                using (HttpWebResponse response =
+                    (HttpWebResponse)request.GetResponse())
                 {
-                    client.Timeout = TimeSpan.FromSeconds(10);
-                    client.DefaultRequestHeaders.UserAgent.ParseAdd(
-                        "USBWebServer/" + CurrentVersion);
-                    client.DefaultRequestHeaders.Accept.ParseAdd(
-                        "application/vnd.github+json");
-
-                    using (HttpResponseMessage response =
-                        await client.GetAsync(LatestReleaseApiUrl)
-                            .ConfigureAwait(false))
+                    if (response.StatusCode != HttpStatusCode.OK)
+                        return new CheckResult(CheckStatus.Failed);
+                    using (Stream stream = response.GetResponseStream())
+                    using (StreamReader reader =
+                        new StreamReader(stream, Encoding.UTF8))
                     {
-                        // 404 simply means no release was
-                        // published yet.
-                        if (!response.IsSuccessStatusCode)
-                            return null;
-                        string json = await response.Content
-                            .ReadAsStringAsync().ConfigureAwait(false);
-
-                        Version latest;
-                        if (!TryParseVersion(
-                                JsonString(json, "tag_name"), out latest))
-                            return null;
-                        if (latest <= CurrentVersion)
-                            return null;
-
-                        string downloadUrl = ZipAssetUrl(json);
-                        if (string.IsNullOrEmpty(downloadUrl))
-                            downloadUrl = JsonString(json, "html_url");
-                        if (string.IsNullOrEmpty(downloadUrl))
-                            downloadUrl = ReleasesPageUrl;
-
-                        return new UpdateInfo
-                        {
-                            LatestVersion = latest,
-                            DownloadUrl = downloadUrl
-                        };
+                        json = reader.ReadToEnd();
                     }
                 }
-            }
-            catch
-            {
-                return null;
-            }
-        }
 
-        public static void ShowUpdatePrompt(UpdateInfo update)
-        {
-            if (update == null)
-                return;
-            DialogResult answer = MessageBox.Show(
-                string.Format(Language.T("update_available"),
-                    update.LatestVersion, CurrentVersion),
-                Language.T("update_title"),
-                MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-            if (answer != DialogResult.Yes)
-                return;
-            try
-            {
-                Process.Start(new ProcessStartInfo(update.DownloadUrl)
-                {
-                    UseShellExecute = true
-                });
+                Version latest;
+                if (!TryParseVersion(JsonString(json, "tag_name"), out latest))
+                    return new CheckResult(CheckStatus.Failed);
+                if (latest <= CurrentVersion)
+                    return new CheckResult(CheckStatus.UpToDate);
+
+                string downloadUrl = ZipAssetUrl(json);
+                if (string.IsNullOrEmpty(downloadUrl))
+                    downloadUrl = JsonString(json, "html_url");
+                if (string.IsNullOrEmpty(downloadUrl))
+                    downloadUrl = ReleasesPageUrl;
+
+                return new CheckResult(CheckStatus.UpdateAvailable,
+                    new UpdateInfo
+                    {
+                        LatestVersion = latest,
+                        DownloadUrl = downloadUrl
+                    });
             }
             catch
             {
-                // No browser could be opened; nothing else to do.
+                // Offline, no release published yet (the API
+                // answers 404), GitHub down: the startup check
+                // stays silent and the manual check reports the
+                // failure. An update check must never get in the
+                // way of starting Apache/MySQL.
+                return new CheckResult(CheckStatus.Failed);
             }
         }
 
