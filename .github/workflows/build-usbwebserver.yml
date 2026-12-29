@@ -25,6 +25,10 @@ jobs:
     steps:
       - name: Baixar o código-fonte
         uses: actions/checkout@v4
+        with:
+          # Traz as tags para a compilação carimbar a versão certa
+          # (tag da release, ou a mais nova numa execução manual).
+          fetch-tags: true
 
       - name: Configurar o MSBuild
         uses: microsoft/setup-msbuild@v2
@@ -32,11 +36,23 @@ jobs:
       - name: Compilar o launcher (Release)
         shell: pwsh
         run: |
+          # Numa tag, a versão carimbada no programa é a da tag
+          # (v8.6.6 -> 8.6.6), para a verificação de atualização
+          # comparar certo. A tag precisa ser só a versão.
+          $versionArg = @()
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tagVersion = "${{ github.ref_name }}" -replace '^v', ''
+            if ($tagVersion -notmatch '^\d+\.\d+\.\d+$') {
+              throw "Tag '${{ github.ref_name }}' inválida: use só a versão, por exemplo v8.6.6."
+            }
+            $versionArg = @("/p:USBWebServerVersion=$tagVersion")
+          }
           msbuild launcher\USBWebServer.csproj `
             /nologo `
             /verbosity:minimal `
             /p:Configuration=Release `
-            /p:Platform=AnyCPU
+            /p:Platform=AnyCPU `
+            @versionArg
           if ($LASTEXITCODE -ne 0) { throw "MSBuild falhou com código $LASTEXITCODE." }
 
       - name: Verificar o executável gerado
@@ -56,6 +72,14 @@ jobs:
             Copy-Item $exe "USBWebServer.exe" -Force
           }
           Get-Item "USBWebServer.exe" | Format-List Name, Length, LastWriteTime
+          $productVersion = (Get-Item "USBWebServer.exe").VersionInfo.ProductVersion
+          Write-Host "Versão carimbada no programa: $productVersion"
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $expected = "${{ github.ref_name }}" -replace '^v', ''
+            if ($productVersion -ne $expected) {
+              throw "Versão do programa ($productVersion) diferente da tag ($expected)."
+            }
+          }
 
       - name: Definir o nome do pacote
         id: package
