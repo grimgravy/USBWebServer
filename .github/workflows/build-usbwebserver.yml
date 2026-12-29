@@ -2,7 +2,7 @@ name: Build USBWebServer
 
 # Compila o launcher no Windows e gera o pacote portátil em .zip.
 # Execução manual: aba Actions > Build USBWebServer > Run workflow.
-# Release: crie e envie uma tag no formato v* (ex.: v8.6.5).
+# Release: crie e envie uma tag no formato v* (ex.: v1.0.0).
 
 on:
   workflow_dispatch:
@@ -37,13 +37,13 @@ jobs:
         shell: pwsh
         run: |
           # Numa tag, a versão carimbada no programa é a da tag
-          # (v8.6.6 -> 8.6.6), para a verificação de atualização
+          # (v1.0.1 -> 1.0.1), para a verificação de atualização
           # comparar certo. A tag precisa ser só a versão.
           $versionArg = @()
           if ("${{ github.ref_type }}" -eq "tag") {
             $tagVersion = "${{ github.ref_name }}" -replace '^v', ''
             if ($tagVersion -notmatch '^\d+\.\d+\.\d+$') {
-              throw "Tag '${{ github.ref_name }}' inválida: use só a versão, por exemplo v8.6.6."
+              throw "Tag '${{ github.ref_name }}' inválida: use só a versão, por exemplo v1.0.1."
             }
             $versionArg = @("/p:USBWebServerVersion=$tagVersion")
           }
