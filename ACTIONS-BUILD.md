@@ -24,14 +24,14 @@ Execuções manuais **não** criam release; servem para testar o build e baixar 
 
 ## Publicar uma release com tag
 
-Crie e envie uma tag no formato `v*` (por exemplo, `v8.6.5`):
+Crie e envie uma tag no formato `v*` (por exemplo, `v1.0.0`):
 
 ```bash
-git tag v8.6.5
-git push origin v8.6.5
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
-O workflow é disparado automaticamente, gera `USBWebServer-v8.6.5.zip` (e o `.sha256`) e publica os arquivos na release `USBWebServer v8.6.5`. Se a release da tag já existir, os arquivos são anexados/atualizados nela.
+O workflow é disparado automaticamente, gera `USBWebServer-v1.0.0.zip` (e o `.sha256`) e publica os arquivos na release `USBWebServer v1.0.0`. Se a release da tag já existir, os arquivos são anexados/atualizados nela.
 
 > A permissão `contents: write` declarada no workflow é o que permite criar/atualizar a release com o `GITHUB_TOKEN` padrão; nenhum segredo adicional é necessário.
 
@@ -54,7 +54,7 @@ O workflow é disparado automaticamente, gera `USBWebServer-v8.6.5.zip` (e o `.s
 - **O workflow não aparece na aba Actions:** ele precisa estar na branch padrão (`master`) para execuções manuais; confirme que `.github/workflows/build-usbwebserver.yml` foi enviado.
 - **Falha na compilação:** abra o passo **Compilar o launcher (Release)** no log da execução e veja o erro do MSBuild. O projeto usa .NET Framework 4.8 (WinForms), já presente no runner Windows.
 - **Item obrigatório do pacote não encontrado:** alguma pasta de execução (`apache2`, `mysql`, `php`, `phpmyadmin`, `settings`, `root` ou `lang`) foi renomeada/removida; ajuste a lista `$items` no workflow.
-- **Release sem arquivos:** confira se a tag começa com `v` (ex.: `v8.6.5`); tags fora desse padrão não disparam o workflow.
+- **Release sem arquivos:** confira se a tag começa com `v` (ex.: `v1.0.0`); tags fora desse padrão não disparam o workflow.
 ## Versão carimbada e verificação de atualização
 
 O programa mostra a versão no título da janela e, ao abrir,
@@ -62,15 +62,15 @@ verifica em silêncio se a última Release deste repositório é mais
 nova; se for, oferece abrir a página de download. Para isso
 funcionar, a versão precisa estar carimbada certa na compilação:
 
-- **Build de tag** (`v8.6.6`, por exemplo): o workflow passa a
+- **Build de tag** (`v1.0.1`, por exemplo): o workflow passa a
   versão da tag para a compilação e confere se a versão do
   `USBWebServer.exe` gerado bate com a tag. A tag precisa ser só
-  a versão (`v8.6.6`), sem nome antes ou depois; tag fora do
+  a versão (`v1.0.1`), sem nome antes ou depois; tag fora do
   formato faz o build falhar na hora, com mensagem clara.
 - **Execução manual** (sem tag): carimba a tag de versão mais
   nova do repositório, ou a versão reserva do projeto
   (`USBWebServerFallbackVersion` em `launcher/USBWebServer.csproj`,
-  hoje `8.6.5`) se ainda não houver tag.
+  hoje `1.0.0`) se ainda não houver tag.
 - **Compilação no seu PC** (Visual Studio ou `compilar.bat`):
   carimba a tag mais nova do seu clone depois do `git pull`, com
   a mesma versão reserva como piso, então compilar local não

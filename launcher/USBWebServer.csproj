@@ -19,7 +19,7 @@
          version tag in a local clone, or this fallback version
          (also the floor) when building without Git/tags. Bump the
          fallback when a new release is published. -->
-    <USBWebServerFallbackVersion>8.6.5</USBWebServerFallbackVersion>
+    <USBWebServerFallbackVersion>1.0.0</USBWebServerFallbackVersion>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>

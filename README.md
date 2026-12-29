@@ -35,7 +35,7 @@ in the [`launcher/`](launcher/) folder:
 - Update check: on startup it silently asks GitHub for the latest
   Release of this repository and, when that release is newer than
   the running version (shown in the window title, for example
-  `USBWebServer v8.6.5`), offers to open the download page. No
+  `USBWebServer v1.0.0`), offers to open the download page. No
   internet or no release yet means no message at all. There is
   also a **Check for updates** link on the **About** page.
 

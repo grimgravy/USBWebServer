@@ -231,14 +231,14 @@ The running version is shown in the window title and on the
 `compilar.bat` and in GitHub Actions:
 
 1. The release tag version, when GitHub Actions builds a tag
-   (tag `v8.6.6` stamps `8.6.6`; the tag must be only the
+   (tag `v1.0.1` stamps `1.0.1`; the tag must be only the
    version, with no name in it).
 2. The newest version tag in the local Git clone
    (`git describe`), so compiling after `git pull` already
    carries the current version and does not warn about being
    outdated.
 3. The fallback version in `USBWebServer.csproj`
-   (`USBWebServerFallbackVersion`, currently `8.6.5`) when
+   (`USBWebServerFallbackVersion`, currently `1.0.0`) when
    building without Git/tags, for example from a downloaded ZIP.
    It is also the floor for the Git version. Bump it when a new
    release is published.

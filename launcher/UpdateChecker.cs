@@ -72,7 +72,7 @@ namespace USBWebServer
                     return new Version(nameVersion.Major,
                         nameVersion.Minor, Math.Max(nameVersion.Build, 0));
                 }
-                return new Version(8, 6, 5);
+                return new Version(1, 0, 0);
             }
         }
 
