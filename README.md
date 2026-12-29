@@ -1,5 +1,7 @@
 ## USBWebServer
 
+[![Build USBWebServer](https://github.com/grimgravy/USBWebServer/actions/workflows/build-usbwebserver.yml/badge.svg)](https://github.com/grimgravy/USBWebServer/actions/workflows/build-usbwebserver.yml)
+
 *Your portable web server, ready in seconds.*
 
 The most lightweight local portable web server with Apache, PHP, MySQL and phpMyAdmin for Windows on the web. Just unzip it anywhere (including a USB flash drive), run it and start using it.
